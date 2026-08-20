@@ -1,0 +1,16 @@
+model OPS_User_Location_Tracker {
+  id                 String       @id @default(uuid())
+  userId             String
+  user               MST_ADM_User @relation(fields: [userId], references: [id])
+  latitude           Float
+  longitude          Float
+  speed              Float?
+  batteryLevel       Float?
+  address            String?
+  recordedAt         DateTime     @default(now())
+  companyId          String?
+  clientId           Int?
+
+  @@index([userId, recordedAt])
+  @@schema("public")
+}

@@ -1,0 +1,24 @@
+model OPS_Pickup_Delivery_Order {
+  id              String           @id @default(uuid())
+  orderNumber     String           @unique
+  type            String
+  consignorName   String?
+  consigneeName   String?
+  pickupAddress   String?
+  deliveryAddress String?
+  branchId        String?
+  branch          MST_ADM_Branch?  @relation(fields: [branchId], references: [id])
+  status          String           @default("CREATED")
+  barcode         String?
+  qrCode          String?
+  packageCount    Int              @default(1)
+  podUrl          String?
+  companyId       String?
+  company         MST_ADM_Company? @relation(fields: [companyId], references: [id])
+  clientId        Int?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime?        @updatedAt
+
+  @@index([orderNumber, barcode])
+  @@schema("public")
+}

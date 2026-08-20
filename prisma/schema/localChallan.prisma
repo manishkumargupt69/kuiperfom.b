@@ -1,0 +1,18 @@
+model OPS_Local_Challan {
+  id               String    @id @default(uuid())
+  challanNumber    String    @unique
+  vehicleNumber    String?
+  driverId         String?
+  branchId         String?
+  status           String    @default("CREATED")
+  pickupScanData   Json?
+  deliveryScanData Json?
+  remarks          String?
+  companyId        String?
+  clientId         Int?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime? @updatedAt
+
+  @@index([challanNumber])
+  @@schema("public")
+}

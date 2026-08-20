@@ -1,0 +1,18 @@
+model OPS_Line_Challan {
+  id                String    @id @default(uuid())
+  challanNumber     String    @unique
+  fromBranchId      String?
+  toBranchId        String?
+  vehicleNumber     String?
+  status            String    @default("LOADING")
+  loadingScanData   Json?
+  unloadingScanData Json?
+  remarks           String?
+  companyId         String?
+  clientId          Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime? @updatedAt
+
+  @@index([challanNumber])
+  @@schema("public")
+}

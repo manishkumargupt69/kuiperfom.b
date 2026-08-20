@@ -95,6 +95,14 @@ model MST_ADM_User {
   jobsheetSupervisor           FLT_JobSheet_Header[]                 @relation("supervison")
   jobsheetTyre                 FLT_JobSheet_Header[]                 @relation("tyreSupervisor")
   jobsheetBody                 FLT_JobSheet_Header[]                 @relation("bodySupervisor")
+  attendanceRecords            OPS_User_Attendance[]
+  locationLogs                 OPS_User_Location_Tracker[]
+  assignedWorkRequests         OPS_Work_Request[]                    @relation("AssignedWorkRequests")
+  createdWorkRequests          OPS_Work_Request[]                    @relation("CreatedWorkRequests")
+  workRequestHistory           OPS_Work_Request_History[]
+  reportedIncidents            OPS_Incident[]                        @relation("ReportedIncidents")
+  assignedIncidents            OPS_Incident[]                        @relation("AssignedIncidents")
+  incidentHistory              OPS_Incident_History[]
 
   @@unique([clientId, code, userId])
   @@index([isActive, userId])

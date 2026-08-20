@@ -1,0 +1,44 @@
+model OPS_Work_Request {
+  id                   String                   @id @default(uuid())
+  requestNumber        String                   @unique
+  workGroupId          String?
+  workGroup            MST_FLT_Item_Work_Group? @relation(fields: [workGroupId], references: [id])
+  workSubGroupId       String?
+  workSubGroup         MST_FLT_Item_Sub_Group?  @relation(fields: [workSubGroupId], references: [id])
+  workItemId           String?
+  workItem             MST_INV_Item_List?       @relation(fields: [workItemId], references: [id])
+  targetCompletionDate DateTime?
+  assignedToUserId     String?
+  assignedToUser       MST_ADM_User?            @relation("AssignedWorkRequests", fields: [assignedToUserId], references: [id])
+  createdById          String?
+  createdBy            MST_ADM_User?            @relation("CreatedWorkRequests", fields: [createdById], references: [id])
+  status               String                   @default("PENDING")
+  progressPercent      Float                    @default(0.0)
+  remarks              String?
+  companyId            String?
+  company              MST_ADM_Company?          @relation(fields: [companyId], references: [id])
+  clientId             Int?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime?                @updatedAt
+  history              OPS_Work_Request_History[]
+
+  @@index([requestNumber])
+  @@index([assignedToUserId, status])
+  @@schema("public")
+}
+
+model OPS_Work_Request_History {
+  id              String           @id @default(uuid())
+  workRequestId   String
+  workRequest     OPS_Work_Request @relation(fields: [workRequestId], references: [id])
+  status          String
+  progressPercent Float?
+  remarks         String?
+  mediaUrls       Json?
+  actionById      String?
+  actionBy        MST_ADM_User?    @relation(fields: [actionById], references: [id])
+  actionAt        DateTime         @default(now())
+
+  @@index([workRequestId, actionAt])
+  @@schema("public")
+}
