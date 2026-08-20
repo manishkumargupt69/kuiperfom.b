@@ -1,9 +1,11 @@
 // PM2 Configuration for single environment deployment of fom-backend
+const path = require('path');
+
 module.exports = {
   apps: [
     {
       name: 'fom-backend',
-      cwd: '/home/ashish/fom/backend',
+      cwd: __dirname,
       script: 'bin/run.js',
       instances: 1,
       exec_mode: 'cluster',
