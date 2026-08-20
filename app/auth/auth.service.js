@@ -808,15 +808,11 @@ service.login = async (body, cookies, headers, clientIp) => {
     }
 
     // ── FULL RESPONSE (detail=true) ───────────────────────
-    const [languageData, financialYear] = await Promise.all([
-        prisma.MST_CFG_Language.findMany({
-            where: { isActive: true },
-            select: { code: true, name: true, nativeName: true, isActive: true }
-        }),
-        prisma.MST_CFG_FinancialYear.findMany({
-            select: { code: true, label: true, startDate: true, endDate: true }
-        })
-    ]);
+    const languageData = [
+        { code: 'en', name: 'English', nativeName: 'English', isActive: true },
+        { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', isActive: true }
+    ];
+    const financialYear = [];
 
     const supportedLanguageData = languageData.filter((language) => isSupportedLanguage(language.code));
     const uiLabels = getUILabels(activeLang);
@@ -1396,17 +1392,8 @@ service.changeLanguage = async ({ userId, roleId, langCode, headers }) => {
 
     const normalizedLangCode = langCode.trim();
 
-    const validLang = await prisma.MST_CFG_Language.findFirst({
-        where: { code: normalizedLangCode, isActive: true },
-        select: { code: true, name: true, nativeName: true }
-    });
-
-    if (!validLang) {
-        throw authError('Invalid or inactive language', HTTP_STATUS.BAD_REQUEST);
-    }
-
     if (!isSupportedLanguage(normalizedLangCode)) {
-        throw authError('Language is active but UI labels are not configured for it yet', HTTP_STATUS.BAD_REQUEST);
+        throw authError('Language is not supported', HTTP_STATUS.BAD_REQUEST);
     }
 
     const user = await prisma.MST_ADM_User.findUnique({
