@@ -1382,9 +1382,16 @@ service.createSuperAdmin = async (payload) => {
 
     return await prisma.MST_ADM_User.create({
         data: {
+            userType: 'EMPLOYEE',
+            role: 'SUPERADMIN',
+            isAdmin: true,
+            isSuperAdmin: true,
+            createdByRole: 'SYSTEM',
+            createdById: 'SYSTEM',
+            createdBy: 'SYSTEM',
             ...userPayload,
             pwdHash,
-            clientId: 1000,
+            clientId: userPayload.clientId || 1000,
         }
     });
 };
