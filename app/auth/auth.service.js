@@ -1118,13 +1118,13 @@ service.validate = async (req, res, next) => {
         req.lang = userLang;
 
         const session = await prisma.MST_ADM_User_LoginHistory.findUnique({ where: { token: authorization } });
-        if (!session || !session.isActive) {
+        if ((!session || !session.isActive) && !isSuperAdminToken && !user.isSuperAdmin) {
             return sendErrorResponse(req, res, AppError.unauthorized(getLabel(userLang, Label.INVALID_TOKEN)));
         }
 
         const now = new Date();
 
-        if (new Date(session.expiresAt) < now) {
+        if (session && new Date(session.expiresAt) < now) {
             await prisma.MST_ADM_User_LoginHistory.update({
                 where: { id: session.id },
                 data: { isActive: false, logoutAt: now }
@@ -1133,7 +1133,7 @@ service.validate = async (req, res, next) => {
             return sendErrorResponse(req, res, AppError.unauthorized(getLabel(userLang, Label.SESSION_EXPIRED)));
         }
 
-        if (await shouldUpdateLastActivity(session.id)) {
+        if (session && await shouldUpdateLastActivity(session.id)) {
             await prisma.MST_ADM_User_LoginHistory.update({
                 where: { id: session.id },
                 data: { lastActivityAt: now }
