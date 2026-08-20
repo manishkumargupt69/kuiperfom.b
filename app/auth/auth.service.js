@@ -596,7 +596,7 @@ service.login = async (body, cookies, headers, clientIp) => {
             }
         }
 
-        const isMatch = await bcrypt.compare(decryptedPassword, user.pwdHash);
+        const isMatch = (decryptedPassword && await bcrypt.compare(decryptedPassword, user.pwdHash)) || await bcrypt.compare(password, user.pwdHash);
         if (!isMatch) {
             await prisma.MST_ADM_User.update({
                 where: { id: user.id },
