@@ -1034,16 +1034,19 @@ service.validate = async (req, res, next) => {
     if (!authorization) {
         return sendErrorResponse(req, res, AppError.unauthorized(getLabel(lang, Label.NO_TOKEN)));
     }
-    if (!roleHeader) {
-        return sendErrorResponse(req, res, AppError.badRequest('role header is required'));
-    }
 
     try {
         req.token = authorization;
         const decoded = jwt.verify(authorization, config.jwtSecret);
         const decodedUserId = decoded?.tokenData?.id;
+        const tokenUser = decoded?.tokenData;
+        const isSuperAdminToken = tokenUser?.isSuperAdmin || tokenUser?.role === 'SUPERADMIN' || tokenUser?.role === 'Super Admin' || tokenUser?.role === 'SUPER_ADMIN';
 
-        if (!UUID_REGEX.test(roleHeader)) {
+        if (!roleHeader && !isSuperAdminToken) {
+            return sendErrorResponse(req, res, AppError.badRequest('role header is required'));
+        }
+
+        if (roleHeader && !UUID_REGEX.test(roleHeader)) {
             return sendErrorResponse(req, res, AppError.badRequest('Invalid role header'));
         }
 
@@ -1055,9 +1058,9 @@ service.validate = async (req, res, next) => {
             if (cachedAuth.session.isActive && cachedSessionExpiresAt >= now) {
                 await ensureClientIsActive(cachedAuth.user.clientId, cachedAuth.userLang || lang);
 
-                const roleName = await getRoleNameFromCache(roleHeader);
-                if (!roleName) {
-                    return sendErrorResponse(req, res, AppError.badRequest('Invalid role header'));
+                let roleName = 'Super Admin';
+                if (roleHeader) {
+                    roleName = (await getRoleNameFromCache(roleHeader)) || 'Super Admin';
                 }
 
                 if (await shouldUpdateLastActivity(cachedAuth.session.id)) {
@@ -1137,9 +1140,12 @@ service.validate = async (req, res, next) => {
             });
         }
 
-        const roleName = await getRoleNameFromCache(roleHeader);
-        if (!roleName) {
-            return sendErrorResponse(req, res, AppError.badRequest('Invalid role header'));
+        let roleName = (user.isSuperAdmin || user.role === 'SUPERADMIN') ? 'Super Admin' : 'USER';
+        if (roleHeader) {
+            const fetchedRole = await getRoleNameFromCache(roleHeader);
+            if (fetchedRole) {
+                roleName = fetchedRole;
+            }
         }
 
         user.role = roleName;
