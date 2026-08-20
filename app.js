@@ -121,7 +121,7 @@ require('./app/router')(app);
 
 // Swagger
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(null, swaggerUiOptions));
-app.get('/swagger.json', (req, res) => {
+app.get(['/swagger.json', '/api-docs/swagger.json'], (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.send(getSwaggerDocs(req));
 });

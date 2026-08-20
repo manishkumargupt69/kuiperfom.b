@@ -106,7 +106,7 @@ const buildSwaggerOptions = (req) => ({
 const swaggerUiOptions = {
     swaggerOptions: {
         defaultModelsExpandDepth: -1,
-        url: '/swagger.json',
+        url: 'swagger.json',
     },
 };
 
