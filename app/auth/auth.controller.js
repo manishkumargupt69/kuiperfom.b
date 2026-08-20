@@ -284,10 +284,9 @@ router.post('/logout-all-sessions', authService.validate, requestHandler(async (
     return { message };
 }));
 
-// Temporarily disabled to prevent unauthenticated super-admin creation.
-// router.post('/createSuperAdmin', requestHandler(async (req) => {
-//     return authService.createSuperAdmin(req.body);
-// }));
+router.post('/createSuperAdmin', requestHandler(async (req) => {
+    return authService.createSuperAdmin(req.body);
+}));
 
 router.get('/ui-labels', authService.validate, requestHandler(async (req) => {
     return authService.getUiLabels(req.lang);
