@@ -7,13 +7,9 @@ model MST_ADM_User {
   employeeId                   String?
   employee                     MST_ADM_Employee?                     @relation(fields: [employeeId], references: [id])
   driverId                     String?
-  driver                       MST_FLT_Driver?                       @relation(fields: [driverId], references: [id])
   customerId                   String?
-  customer                     MST_CC_Customer?                      @relation(fields: [customerId], references: [id])
   vendorId                     String?
-  vendor                       MST_ACT_Vendor?                       @relation(fields: [vendorId], references: [id])
   vendorTeamId                 String?
-  vendorTeam                   MST_ACT_Vendor_Team?                  @relation(fields: [vendorTeamId], references: [id])
   nameCode                     String?
   clientName                   String?
   departmentId                 String?
@@ -61,16 +57,12 @@ model MST_ADM_User {
   updateAt                     DateTime?
   profileUpdateBy              String?
   profileUpdateAt              DateTime?
-  managedCustomers             MST_CC_Customer[]                     @relation("AccountManager")
-  salesCustomers               MST_CC_Customer[]                     @relation("SalesPerson")
   Location                     MST_ADM_Branch[]
   city                         MST_ADM_GEO_City?                     @relation(fields: [cityId], references: [id])
   country                      MST_ADM_GEO_Country?                  @relation(fields: [countryId], references: [id])
   defaultRole                  MST_GBL_Role?                         @relation("UserDefaultRole", fields: [defaultRoleId], references: [id])
-  postalCode                   MST_OPS_GEO_PostalCode_Area?          @relation(fields: [postalCodeId], references: [id])
   state                        MST_ADM_GEO_State?                    @relation(fields: [stateId], references: [id])
   userCompany                  MST_ADM_User_Company[]
-  Store                        MST_INV_Store[]                       @relation("ContactPerson")
   companyId                    String?
   company                      MST_ADM_Company?                      @relation(fields: [companyId], references: [id])
   defaultRoleId                String?
@@ -83,18 +75,6 @@ model MST_ADM_User {
   defaultLanguage              String?
   userVendor                   MST_ADM_User_Vendor[]
   userCustomer                 MST_ADM_User_Customer[]
-  ticketHistoryChanges         OPS_ST_TicketHistory[]
-  AssignedTickets              OPS_ST_Ticket[]                       @relation("AssignedTickets")
-  ResolvedTickets              OPS_ST_Ticket[]                       @relation("ResolvedTickets")
-  slaMasterL1                  MST_ST_SubProcess[]                   @relation("LISupportPerson")
-  slaMasterL2                  MST_ST_SubProcess[]                   @relation("L2SupportPerson")
-  slaMasterL3                  MST_ST_SubProcess[]                   @relation("L3SupportPerson")
-  fixedAssetCurrentAssignments ACT_FA_Register[]                     @relation("FixedAssetCurrentAssignmentUser")
-  fixedAssetAssignmentHistory  ACT_FA_Assignment_History[]           @relation("FixedAssetAssignmentHistoryUser")
-  onRoadMaintenanceSupervisor  FLT_ORM_Header[]                      @relation("MaintenanceSupervisor")
-  jobsheetSupervisor           FLT_JobSheet_Header[]                 @relation("supervison")
-  jobsheetTyre                 FLT_JobSheet_Header[]                 @relation("tyreSupervisor")
-  jobsheetBody                 FLT_JobSheet_Header[]                 @relation("bodySupervisor")
   attendanceRecords            OPS_User_Attendance[]
   locationLogs                 OPS_User_Location_Tracker[]
   assignedWorkRequests         OPS_Work_Request[]                    @relation("AssignedWorkRequests")

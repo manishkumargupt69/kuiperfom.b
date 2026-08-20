@@ -12,7 +12,6 @@ model MST_GBL_Translation {
   createdAt     DateTime         @default(now())
   updateBy      String?
   updateAt      DateTime?
-  language      MST_CFG_Language @relation(fields: [languageCode], references: [code])
 
   @@unique([key, languageCode, entityId, entityType, value])
   @@index([entityType, entityId, languageCode])

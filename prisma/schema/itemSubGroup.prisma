@@ -4,13 +4,11 @@ model MST_INV_Item_Sub_Group {
   itemSubGroupName             String
   nameCode                     String                              @default("AUTO")
   itemGroupId                  String
-  itemGroup                    MST_INV_Item_Group                  @relation(fields: [itemGroupId], references: [id])
   itemGroupDesc                String?
   itemGroupDepartment          String
   ledgerId                     String?
   companyId                    String?
   company                      MST_ADM_Company?                    @relation(fields: [companyId], references: [id])
-  ledger                       MST_ACT_AccountMaster?              @relation(fields: [ledgerId], references: [id])
   isActive                     Boolean                             @default(true)
   clientId                     Int
   createdByRole                String
@@ -20,18 +18,6 @@ model MST_INV_Item_Sub_Group {
   updateBy                     String?
   updateAt                     DateTime?
   itemSubGroup                 MST_INV_Item[]
-  poDetails                    PRC_PO_Detail[]
-  PRDetail                     PRC_PR_Detail[]
-  rfqItem                      PRC_RFQ_Detail[]
-  gsrnDetails                  PRC_GSRN_Detail[]
-  onHandInvetory               INV_OnHand_Header[]
-  onHandInventoryLot           INV_OnHand_Lot[]
-  inventoryTransactionDetail   INV_TRX_Detail[]
-  internalStockTransferLine    INV_STN_Detail[]
-  onHandInventoryDayWise       INV_OnHand_DayWise[]
-  ormParts                     FLT_ORM_Part[]
-  jobSheetMaterialRequirements FLT_Jobsheet_Material_Requirement[]
-  materialAgainstJobSheet      FLT_Material_Against_Jobsheet[]
   deletedBy                    String?
   deletedAt                    DateTime?
   deleted                      Boolean                             @default(false)

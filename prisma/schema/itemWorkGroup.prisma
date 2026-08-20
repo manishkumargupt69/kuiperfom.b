@@ -18,10 +18,8 @@ model MST_FLT_Item_Work_Group {
   deletedAt            DateTime?
   deleted              Boolean                                  @default(false)
   subGroups            MST_FLT_Item_Work_Sub_Group[]
-  skillMasters         MST_ADM_Skill_Master_Header[]            @relation("SkillMasterWorkGroup")
   itemList             MST_INV_Item[]                           @relation("work_Group")
-  mechanicMaster       MST_FLT_Mechanic_Master[]
-  maintenanceWorkItems MST_FLT_Work_Item_Skill_Mapping_Header[] @relation("MaintenanceWorkItemGroup")
+  workRequests         OPS_Work_Request[]
 
   @@unique([itemWorkGroupId, clientId, companyId])
   @@index([clientId, companyId])
@@ -49,16 +47,8 @@ model MST_FLT_Item_Work_Sub_Group {
   deletedBy                            String?
   deletedAt                            DateTime?
   deleted                              Boolean                                       @default(false)
-  preventiveMaintenance                MST_FLT_PM_Schedule_Detail[]
-  mechanicMaster                       MST_FLT_Mechanic_Skill_Matrix[]
-  skillMaster                          MST_ADM_Skill_Master_Detail[]                 @relation("SkillMasterWorkSubGroup")
   itemList                             MST_INV_Item[]                                @relation("workSub_Group")
-  workItemSkillMappingDetails          MST_FLT_Work_Item_Skill_Mapping_Detail[]
-  ormWorkGroup                         FLT_ORM_Header[]
-  jobSheetPreventiveMaintenance        FLT_Jobsheet_Preventive_Maintenance[]
-  jobSheetPreventiveMaintenanceDeleted FLT_Jobsheet_Preventive_Maintenance_Deleted[]
-  jobSheetDriverComplaint              FLT_Jobsheet_Driver_Complaint[]
-  jobSheetMechanics                    FLT_Mechanics_Assigned_To_Jobsheet[]
+  workRequests                         OPS_Work_Request[]
 
   @@unique([itemWorkGroupMasterId, itemWorkSubGroupId, clientId, companyId])
   @@index([clientId, companyId])

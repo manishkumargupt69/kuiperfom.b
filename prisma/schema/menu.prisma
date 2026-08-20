@@ -25,18 +25,10 @@ model MST_GBL_Menu {
   parent                         MST_GBL_Menu?                  @relation("ComponentParent", fields: [parentId], references: [id])
   children                       MST_GBL_Menu[]                 @relation("ComponentParent")
   roleComponent                  MST_GBL_Role_Menu[]
-  processLevelModule             MST_CFG_ProcessLevel[]         @relation("ProcessLevelModuleMenu")
-  processLevelSubModule          MST_CFG_ProcessLevel[]         @relation("ProcessLevelSubModuleMenu")
-  processLevelComponent          MST_CFG_ProcessLevel[]         @relation("ProcessLevelComponentMenu")
-  roleBaseDataSecurityProcess    MST_CFG_RoleBaseDataSecurity[] @relation("RoleBaseDataSecurityProcessMenu")
-  roleBaseDataSecuritySubProcess MST_CFG_RoleBaseDataSecurity[] @relation("RoleBaseDataSecuritySubProcessMenu")
   bulkUploadModules              UPLOAD_BulkUpload[]            @relation("BulkUploadModuleMenu")
   bulkUploadSubModules           UPLOAD_BulkUpload[]            @relation("BulkUploadSubModuleMenu")
   bulkUploadComponents           UPLOAD_BulkUpload[]            @relation("BulkUploadComponentMenu")
   bulkUploadSubComponents        UPLOAD_BulkUpload[]            @relation("BulkUploadSubComponentMenu")
-  questionaryModules             MST_CFG_QuestionaryConfig[]    @relation("QuestionaryModuleMenu")
-  questionarySubModules          MST_CFG_QuestionaryConfig[]    @relation("QuestionarySubModuleMenu")
-  questionaryComponents          MST_CFG_QuestionaryConfig[]    @relation("QuestionaryComponentMenu")
   deletedBy                      String?
   deletedAt                      DateTime?
   deleted                        Boolean                        @default(false)
