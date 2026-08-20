@@ -85,6 +85,7 @@ app.use((req, res, next) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/files', express.static(path.join(__dirname, 'files')));
 app.use('/reports', express.static(path.join(__dirname, 'files', 'reports')));
 

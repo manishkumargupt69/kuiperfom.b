@@ -1,74 +1,51 @@
 const path = require('path');
 const fs = require('fs');
-const { Storage } = require('@google-cloud/storage');
 
-const logger = require('../logging/winstonLogger')('[GCSUploader]');
+const logger = require('../logging/winstonLogger')('[LocalUploader]');
 const AppError = require('../errors/AppError');
-const config = require('../config/config');
 
-let storageInstance = null;
-let bucketInstance = null;
+const baseUploadDir = path.join(process.cwd(), 'uploads');
 
-function getBucket() {
-    const bucketName = config.bucketName || process.env.GCS_BUCKET_NAME || process.env.BUCKET_NAME || 'fom-b';
-    if (!bucketName) {
-        throw AppError.internal('GCS bucket name is not configured. Please set GCS_BUCKET_NAME in your environment variables.');
+function ensureDir(dirPath) {
+    if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, { recursive: true });
     }
-
-    if (!bucketInstance) {
-        const keyFilePath = process.env.GCS_KEYFILE_PATH || path.join(process.cwd(), 'utils', 'innolabs-460709-750bbbd49cdd.json');
-        const storageOptions = {};
-        if (fs.existsSync(keyFilePath)) {
-            storageOptions.keyFilename = keyFilePath;
-        }
-
-        storageInstance = new Storage(storageOptions);
-        bucketInstance = storageInstance.bucket(bucketName);
-    }
-
-    return { bucket: bucketInstance, bucketName };
 }
 
-async function uploadToGCS(localFilePath, folder, options = {}) {
-    const { bucket, bucketName } = getBucket();
-    const deleteLocal = options.deleteLocal !== false;
-    const fileName = path.basename(localFilePath);
-    const env = process.env.NODE_ENV || 'development';
-    const destination = `${env}/${folder}/${fileName}`;
-    const file = bucket.file(destination);
-
-    // Read into memory and delete from disk BEFORE uploading.
-    // bucket.upload(filePath) uses fs.createReadStream internally; if the GCS
-    // library retries on a transient network error it re-calls createReadStream,
-    // which fails with ENOENT if the previous unlinkSync already removed the file.
-    // Using file.save(buffer) avoids any local-path access during the upload.
-    const fileBuffer = fs.readFileSync(localFilePath);
-    if (deleteLocal) {
-        fs.unlinkSync(localFilePath);
+async function uploadToGCS(localFilePath, folder = 'general', options = {}) {
+    if (!localFilePath || !fs.existsSync(localFilePath)) {
+        throw AppError.badRequest(`Source file does not exist: ${localFilePath}`);
     }
 
-    await file.save(fileBuffer, {
-        gzip: true,
-        metadata: {
-            cacheControl: 'public, max-age=31536000',
-        },
-    });
+    const deleteLocal = options.deleteLocal !== false;
+    const fileName = path.basename(localFilePath);
+    const targetFolder = path.join(baseUploadDir, folder);
+    ensureDir(targetFolder);
 
-    const [signedUrl] = await file.getSignedUrl({
-        version: 'v4',
-        action: 'read',
-        expires: Date.now() + 25 * 60 * 1000,
-    });
+    const targetFilePath = path.join(targetFolder, fileName);
+    
+    // Copy file to local uploads directory
+    if (path.resolve(localFilePath) !== path.resolve(targetFilePath)) {
+        fs.copyFileSync(localFilePath, targetFilePath);
+        if (deleteLocal) {
+            try {
+                fs.unlinkSync(localFilePath);
+            } catch (err) {
+                logger.warn(`Could not delete temp file ${localFilePath}: ${err.message}`);
+            }
+        }
+    }
 
-    logger.info(`Uploaded to gs://${bucketName}/${destination}`);
+    const relativePath = `uploads/${folder}/${fileName}`.replace(/\\/g, '/');
+    const url = `/${relativePath}`;
 
-    const publicUrl = `https://storage.googleapis.com/${bucketName}/${destination}`;
+    logger.info(`Saved file locally to ${targetFilePath}`);
 
     return {
         fileName,
-        gcsPath: destination,
-        signedUrl,
-        publicUrl
+        gcsPath: relativePath,
+        signedUrl: url,
+        publicUrl: url
     };
 }
 
@@ -81,39 +58,34 @@ async function uploadMultipleToGCS(localFilePaths, folder) {
 }
 
 async function generateSignedUrl(filePath, expiryMinutes = 15, options = {}) {
-    const { bucket } = getBucket();
-    const file = bucket.file(filePath);
-    const [signedUrl] = await file.getSignedUrl({
-        version: 'v4',
-        action: 'read',
-        expires: Date.now() + expiryMinutes * 60 * 1000,
-        ...(options.responseDisposition ? { responseDisposition: options.responseDisposition } : {}),
-    });
-    return signedUrl;
+    if (!filePath) return null;
+    if (filePath.startsWith('http://') || filePath.startsWith('https://') || filePath.startsWith('/')) {
+        return filePath;
+    }
+    return `/${filePath.replace(/\\/g, '/')}`;
 }
 
 async function deleteFromGCS(gcsFilePath) {
     try {
-        const { bucket, bucketName } = getBucket();
-        const file = bucket.file(gcsFilePath);
-        const [exists] = await file.exists();
-        if (!exists) {
-            logger.warn(`GCS file not found: ${gcsFilePath}`);
-            return { success: false, reason: 'NOT_FOUND' };
+        if (!gcsFilePath) return { success: false, reason: 'EMPTY_PATH' };
+        
+        const fullPath = path.isAbsolute(gcsFilePath) 
+            ? gcsFilePath 
+            : path.join(process.cwd(), gcsFilePath);
+
+        if (fs.existsSync(fullPath)) {
+            fs.unlinkSync(fullPath);
+            logger.info(`Deleted local file: ${fullPath}`);
+            return { success: true, gcsPath: gcsFilePath };
         }
 
-        await file.delete();
-        logger.info(`Deleted gs://${bucketName}/${gcsFilePath}`);
-
-        return {
-            success: true,
-            gcsPath: gcsFilePath
-        };
+        logger.warn(`Local file not found for deletion: ${fullPath}`);
+        return { success: false, reason: 'NOT_FOUND' };
     } catch (error) {
-        logger.error(`GCS delete failed for ${gcsFilePath}: ${error.message}`);
+        logger.error(`Local delete failed for ${gcsFilePath}: ${error.message}`);
         return {
             success: false,
-            reason: 'PERMISSION_DENIED',
+            reason: 'DELETE_ERROR',
             error: error.message
         };
     }
@@ -127,4 +99,10 @@ async function deleteMultipleFromGCS(gcsFilePaths) {
     return Promise.all(gcsFilePaths.map((filePath) => deleteFromGCS(filePath)));
 }
 
-module.exports = { uploadToGCS, generateSignedUrl, uploadMultipleToGCS, deleteFromGCS, deleteMultipleFromGCS };
+module.exports = { 
+    uploadToGCS, 
+    generateSignedUrl, 
+    uploadMultipleToGCS, 
+    deleteFromGCS, 
+    deleteMultipleFromGCS 
+};
