@@ -16,6 +16,7 @@
     "@google-cloud/storage": "^7.16.0",
     "@prisma/client": "6.19.2",
     "@prisma/internals": "6.19.2",
+    "prisma": "6.19.2",
     "bcrypt": "^5.1.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
