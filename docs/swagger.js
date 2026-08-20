@@ -25,7 +25,7 @@ const resolveBasePath = (req) => {
         return '';
     }
 
-    return '/api';
+    return '';
 };
 
 const getServerUrl = (req) => {
@@ -40,22 +40,16 @@ const getServerUrl = (req) => {
         }
     }
 
-    const env = process.env.NODE_ENV;
-    const basePath = resolveBasePath();
-
-    if (env === 'local' || !env) return 'http://localhost:5012';
-    if (env === 'development') return `http://dev.loginetra.com${basePath}`;
-    if (env === 'staging') return `http://staging.loginetra.com${basePath}`;
-    return `http://loginetra.com${basePath}`;
+    return `http://localhost:5017`;
 };
 
 const buildSwaggerOptions = (req) => ({
     definition: {
         openapi: '3.0.0',
         info: {
-            title: 'Innolabs API',
+            title: 'FOM-B API',
             version: '1.0.0',
-            description: 'API documentation for Innolabs',
+            description: 'API documentation for FOM Backend',
         },
         servers: [
             {
@@ -106,7 +100,6 @@ const buildSwaggerOptions = (req) => ({
 const swaggerUiOptions = {
     swaggerOptions: {
         defaultModelsExpandDepth: -1,
-        url: 'swagger.json',
     },
 };
 
