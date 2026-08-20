@@ -190,9 +190,6 @@ const VALIDATE_USER_SELECT = {
     employee: {
         select: {
             id: true,
-            mechanicMasters: {
-                select: { id: true },
-            },
         },
     },
     isSuperAdmin: true,
