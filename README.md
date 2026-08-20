@@ -1,20 +1,60 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# Relocation Backend
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+Backend service for the relocation project.
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+## Current Structure
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+```text
+relocation-b/
+  app/            # application source
+    routes/       # route registration split by domain
+    modules/      # new feature-first modules
+    shared/       # shared infrastructure and cross-module utilities
+    jobs/         # scheduled jobs
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+  bin/            # app startup scripts
+  docs/           # project and structure docs
+  prisma/         # Prisma schema and database tooling
+  test/           # optional test entrypoints and checks when present
+  files/          # generated/report file storage
+  uploads/        # uploaded file storage
+  logs/           # runtime logs
+```
+
+## Project Status
+
+- `app/shared/` is the source of truth for shared HTTP, logging, auth, errors, files, and Prisma access
+- `app/shared/` now also contains shared config, helpers, integrations, and reporting utilities
+- `app/modules/` is the preferred home for new business modules
+- `app/routes/` now keeps route registration split by domain instead of one large router file
+- `app/jobs/` is the current home for cron/scheduled jobs
+- old shared `utils/` wrappers have been removed
+- top-level legacy business folders have been removed from `app/`
+
+## Run
+
+```bash
+npm start
+```
+
+## Test
+
+```bash
+npm test
+```
+
+Note: `npm test` is configured to run `test/run-tests.js`. If that entrypoint is missing in your local checkout, use targeted manual verification and document what you validated.
+
+## Important Docs
+
+- [docs/project-instructions.md](docs/project-instructions.md)
+- [docs/project-architecture.md](docs/project-architecture.md)
+- [docs/business-flow-booking-gc-hub-tracking.md](docs/business-flow-booking-gc-hub-tracking.md)
+- [docs/scheduler-runbook.md](docs/scheduler-runbook.md)
+- [docs/testing-strategy.md](docs/testing-strategy.md)
+- [docs/module-ownership-matrix.md](docs/module-ownership-matrix.md)
+- [docs/shared-helper-catalog.md](docs/shared-helper-catalog.md)
+- [docs/prisma-model-domain-index.md](docs/prisma-model-domain-index.md)
+- [docs/status-transition-reference.md](docs/status-transition-reference.md)
+- [docs/deployment-environment-runbook.md](docs/deployment-environment-runbook.md)
+- [docs/swagger-runtime-audit.md](docs/swagger-runtime-audit.md)
