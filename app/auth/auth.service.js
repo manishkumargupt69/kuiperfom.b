@@ -547,14 +547,7 @@ service.login = async (body, cookies, headers, clientIp) => {
                                     id: true, branchName: true, branchCode: true,
                                     city: {
                                         select: {
-                                            name: true,
-                                            clientWiseCity: {
-                                                select: {
-                                                    salesOffice: { select: { branchName: true } },
-                                                    pickupBranch: { select: { branchName: true } },
-                                                    deliveryBranch: { select: { branchName: true } }
-                                                }
-                                            }
+                                            name: true
                                         }
                                     }
                                 },
@@ -566,15 +559,8 @@ service.login = async (body, cookies, headers, clientIp) => {
                     },
                 },
             },
-            userVendor: {
-                select: {
-                    id: true, userId: true, vendorId: true,
-                    vendor: { select: { vendorTypes: { select: { type: { select: { codeValue: true } } } } } }
-                }
-            },
-            userCustomer: true,
             employee: {
-                select: { id: true, employeeCode: true, designation: { select: { codeValue: true } } , mechanicMasters: { select: { id: true } } }
+                select: { id: true, employeeCode: true, designation: { select: { codeValue: true } } }
             }
         },
     });
