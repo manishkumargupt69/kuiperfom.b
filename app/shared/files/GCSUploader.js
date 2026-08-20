@@ -6,14 +6,31 @@ const logger = require('../logging/winstonLogger')('[GCSUploader]');
 const AppError = require('../errors/AppError');
 const config = require('../config/config');
 
-const bucketName = config.bucketName;
-const storage = new Storage({
-    keyFilename: path.join(process.cwd(), 'utils', 'innolabs-460709-750bbbd49cdd.json'),
-});
+let storageInstance = null;
+let bucketInstance = null;
 
-const bucket = storage.bucket(bucketName);
+function getBucket() {
+    const bucketName = config.bucketName || process.env.GCS_BUCKET_NAME || process.env.BUCKET_NAME || 'fom-b';
+    if (!bucketName) {
+        throw AppError.internal('GCS bucket name is not configured. Please set GCS_BUCKET_NAME in your environment variables.');
+    }
+
+    if (!bucketInstance) {
+        const keyFilePath = process.env.GCS_KEYFILE_PATH || path.join(process.cwd(), 'utils', 'innolabs-460709-750bbbd49cdd.json');
+        const storageOptions = {};
+        if (fs.existsSync(keyFilePath)) {
+            storageOptions.keyFilename = keyFilePath;
+        }
+
+        storageInstance = new Storage(storageOptions);
+        bucketInstance = storageInstance.bucket(bucketName);
+    }
+
+    return { bucket: bucketInstance, bucketName };
+}
 
 async function uploadToGCS(localFilePath, folder, options = {}) {
+    const { bucket, bucketName } = getBucket();
     const deleteLocal = options.deleteLocal !== false;
     const fileName = path.basename(localFilePath);
     const env = process.env.NODE_ENV || 'development';
@@ -64,6 +81,7 @@ async function uploadMultipleToGCS(localFilePaths, folder) {
 }
 
 async function generateSignedUrl(filePath, expiryMinutes = 15, options = {}) {
+    const { bucket } = getBucket();
     const file = bucket.file(filePath);
     const [signedUrl] = await file.getSignedUrl({
         version: 'v4',
@@ -76,6 +94,7 @@ async function generateSignedUrl(filePath, expiryMinutes = 15, options = {}) {
 
 async function deleteFromGCS(gcsFilePath) {
     try {
+        const { bucket, bucketName } = getBucket();
         const file = bucket.file(gcsFilePath);
         const [exists] = await file.exists();
         if (!exists) {
