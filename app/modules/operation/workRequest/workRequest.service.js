@@ -4,6 +4,21 @@ const AppError = require('../../../shared/errors/AppError');
 /**
  * Format Work Request record into clean, refined output
  */
+function formatWorkRequestList(req) {
+    if (!req) return null;
+    return {
+        id: req.id,
+        requestNumber: req.requestNumber,
+        workGroupName: req.workGroup?.groupName || req.workGroup?.name || null,
+        workSubGroupName: req.workSubGroup?.subGroupName || req.workSubGroup?.name || null,
+        workItemName: req.workItem?.itemName || req.workItem?.name || null,
+        targetCompletionDate: req.targetCompletionDate,
+        status: req.status,
+        progressPercent: req.progressPercent,
+        remarks: req.remarks,
+    };
+}
+
 function formatWorkRequest(req) {
     if (!req) return null;
     return {
