@@ -16,7 +16,9 @@ module.exports = (app) => {
     app.use('/attendance', attendanceController);
     app.use('/location', locationController);
     app.use('/work-request', workRequestController);
+    app.use('/workRequest', workRequestController);
     app.use('/incident', incidentController);
+    app.use('/incidents', incidentController);
     app.use('/logistics', logisticsController);
     app.use('/workItemSkillMapping', workItemSkillMappingController);
     app.use('/workItemDetailSkillMapping', workItemDetailSkillMappingController);

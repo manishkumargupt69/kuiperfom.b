@@ -249,81 +249,28 @@ const handleGetHistory = async (req) => {
  */
 router.post('/', requestHandler(handleCreateWorkRequest));
 router.post('/add-workRequest', requestHandler(handleCreateWorkRequest));
+router.post('/add-work-request', requestHandler(handleCreateWorkRequest));
 
 router.get('/', requestHandler(handleGetWorkRequests));
+router.post('/search', requestHandler(handleGetWorkRequests));
 router.post('/search-workRequest', requestHandler(handleGetWorkRequests));
+router.post('/search-work-request', requestHandler(handleGetWorkRequests));
 
-/**
- * @swagger
- * /work-request/{id}:
- *   get:
- *     summary: View Work Request Details
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Work request details
- *
- *   put:
- *     summary: Edit Work Request
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/WorkRequestUpdate'
- *     responses:
- *       200:
- *         description: Work request updated successfully
- */
 router.get('/:id', requestHandler(handleGetWorkRequestById));
 router.get('/details-workRequest/:id', requestHandler(handleGetWorkRequestById));
+router.get('/details-work-request/:id', requestHandler(handleGetWorkRequestById));
+router.post('/details-workRequest/:id', requestHandler(handleGetWorkRequestById));
+router.post('/details-work-request/:id', requestHandler(handleGetWorkRequestById));
 
 router.put('/:id', requestHandler(handleUpdateWorkRequest));
 router.put('/update-workRequest/:id', requestHandler(handleUpdateWorkRequest));
+router.put('/update-work-request/:id', requestHandler(handleUpdateWorkRequest));
 
-/**
- * @swagger
- * /work-request/{id}/status:
- *   patch:
- *     summary: 4.2 Update Work Request Status / Action Buttons (Started, Completed, Hold, Photo/Video, Voice Note)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/WorkRequestStatusUpdate'
- *     responses:
- *       200:
- *         description: Work request status updated successfully
- */
 router.patch('/:id/status', requestHandler(handleUpdateStatus));
 router.patch('/update-status/:id', requestHandler(handleUpdateStatus));
+router.put('/update-status/:id', requestHandler(handleUpdateStatus));
+router.put('/update-status-workRequest/:id', requestHandler(handleUpdateStatus));
+router.put('/update-status-work-request/:id', requestHandler(handleUpdateStatus));
 
 /**
  * @swagger
