@@ -21,6 +21,7 @@ model MST_ADM_GEO_City {
   CompanyData         MST_ADM_Company[]                 @relation("City_CompanyData")
   Location            MST_ADM_Branch[]
   User                MST_ADM_User[]
+  PostalCode          MST_OPS_GEO_PostalCode[]
   companyId           String?
   company             MST_ADM_Company?                  @relation(fields: [companyId], references: [id])
   deletedBy           String?

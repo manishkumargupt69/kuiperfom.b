@@ -18,6 +18,7 @@ model MST_ADM_GEO_State {
   Location           MST_ADM_Branch[]
   country            MST_ADM_GEO_Country           @relation(fields: [countryId], references: [id])
   User               MST_ADM_User[]
+  PostalCode         MST_OPS_GEO_PostalCode[]
   companyId          String?
   company            MST_ADM_Company?              @relation(fields: [companyId], references: [id])
   deletedBy          String?

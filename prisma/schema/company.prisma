@@ -48,6 +48,8 @@ model MST_ADM_Company {
   workRequests                   OPS_Work_Request[]
   incidents                      OPS_Incident[]
   pickupDeliveryOrders           OPS_Pickup_Delivery_Order[]
+  FinancialYear                  MST_CFG_FinancialYear[]
+  PostalCode                     MST_OPS_GEO_PostalCode[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

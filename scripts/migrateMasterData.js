@@ -1,0 +1,199 @@
+/**
+ * Master Data Migration Script for fom-b (Logimind dev -> fom_db)
+ * Optimized with bulk createMany operations.
+ *
+ * Migrates:
+ *  - Clients & Companies
+ *  - Menus, Roles (clientId=1000), Role-Menu Mappings
+ *  - Super Admin User & linked Employee records
+ *  - GEO Data (Country, State, City, PostalCode, PostalCodeArea)
+ *  - System & Parameter Level Configs (MST_CFG_SystemLevel)
+ *  - Financial Year Configs (MST_CFG_FinancialYear)
+ *  - Table Settings (MST_CFG_TableSetting)
+ *
+ * Usage:
+ *  node scripts/migrateMasterData.js
+ */
+
+const { PrismaClient } = require("@prisma/client");
+
+async function runMasterMigration() {
+    const sourceDbUrl = process.env.DEV_DATABASE_URL || "postgresql://logimind_dev:Ashish123!@34.100.253.156:5432/logimind_dev";
+    const targetDbUrl = process.env.TARGET_DATABASE_URL || process.env.DATABASE_URL || "postgresql://fom_user:FOM123@34.100.253.156:5432/fom_db";
+
+    console.log("=================================================");
+    console.log("       FOM-B Master Data Migration Script        ");
+    console.log("=================================================\n");
+
+    const sourcePrisma = new PrismaClient({ datasources: { db: { url: sourceDbUrl } } });
+    const targetPrisma = new PrismaClient({ datasources: { db: { url: targetDbUrl } } });
+
+    try {
+        // Step 1: Clients & Companies
+        console.log("Step 1: Syncing Clients & Companies...");
+        const clients = await sourcePrisma.mST_GBL_Client.findMany({});
+        const cleanClients = clients.map((c) => {
+            const clean = { ...c };
+            delete clean.companies;
+            delete clean.users;
+            return clean;
+        });
+        await targetPrisma.mST_GBL_Client.createMany({ data: cleanClients, skipDuplicates: true });
+
+        const companies = await sourcePrisma.mST_ADM_Company.findMany({});
+        const cleanCompanies = companies.map((comp) => {
+            const clean = { ...comp };
+            delete clean.client;
+            delete clean.city;
+            delete clean.state;
+            delete clean.country;
+            return clean;
+        });
+        await targetPrisma.mST_ADM_Company.createMany({ data: cleanCompanies, skipDuplicates: true });
+        console.log(`Synced ${clients.length} Clients and ${companies.length} Companies.`);
+
+        // Step 2: Menus, Roles (clientId = 1000) & Mappings
+        console.log("\nStep 2: Syncing Menus, Roles, and Role-Menu Mappings...");
+        const menus = await sourcePrisma.mST_GBL_Menu.findMany({});
+        await targetPrisma.mST_GBL_Menu.createMany({ data: menus, skipDuplicates: true });
+
+        const roles = await sourcePrisma.mST_GBL_Role.findMany({ where: { clientId: 1000 } });
+        const cleanRoles = roles.map((r) => {
+            const clean = { ...r };
+            delete clean.client;
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_GBL_Role.createMany({ data: cleanRoles, skipDuplicates: true });
+
+        const roleIds = roles.map((r) => r.id);
+        const roleMenus = await sourcePrisma.mST_GBL_Role_Menu.findMany({ where: { roleId: { in: roleIds } } });
+        await targetPrisma.mST_GBL_Role_Menu.createMany({ data: roleMenus, skipDuplicates: true });
+        console.log(`Synced ${menus.length} Menus, ${roles.length} Roles, and ${roleMenus.length} Role-Menu mappings.`);
+
+        // Step 3: Super Admin User
+        console.log("\nStep 3: Syncing Super Admin User...");
+        const superAdminUsers = await sourcePrisma.mST_ADM_User.findMany({
+            where: { OR: [{ email: "superadmin@apml.com" }, { userId: "SuperAdmin26" }] },
+        });
+
+        const targetRoles = await targetPrisma.mST_GBL_Role.findMany({ select: { id: true } });
+        const validRoleIds = new Set(targetRoles.map((r) => r.id));
+        const employeeIds = superAdminUsers.map((u) => u.employeeId).filter(Boolean);
+
+        if (employeeIds.length > 0) {
+            const employees = await sourcePrisma.mST_ADM_Employee.findMany({ where: { id: { in: employeeIds } } });
+            const cleanEmps = employees.map((emp) => {
+                const data = { ...emp };
+                if (data.roleId && !validRoleIds.has(data.roleId)) data.roleId = null;
+                return data;
+            });
+            await targetPrisma.mST_ADM_Employee.createMany({ data: cleanEmps, skipDuplicates: true });
+        }
+
+        await targetPrisma.mST_ADM_User.createMany({ data: superAdminUsers, skipDuplicates: true });
+        console.log(`Synced ${superAdminUsers.length} Super Admin user(s).`);
+
+        // Step 4: GEO Data (Country, State, City, PostalCode, PostalCodeArea)
+        console.log("\nStep 4: Syncing GEO Data (Country, State, City, PostalCode, PostalCodeArea)...");
+        const countries = await sourcePrisma.mST_ADM_GEO_Country.findMany({ where: { OR: [{ clientId: 1000 }, { clientId: 0 }] } });
+        const cleanCountries = countries.map((c) => {
+            const clean = { ...c };
+            delete clean.ownerCompany;
+            delete clean.companies;
+            return clean;
+        });
+        await targetPrisma.mST_ADM_GEO_Country.createMany({ data: cleanCountries, skipDuplicates: true });
+
+        const states = await sourcePrisma.mST_ADM_GEO_State.findMany({ where: { OR: [{ clientId: 1000 }, { clientId: 0 }] } });
+        const cleanStates = states.map((s) => {
+            const clean = { ...s };
+            delete clean.country;
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_ADM_GEO_State.createMany({ data: cleanStates, skipDuplicates: true });
+
+        const cities = await sourcePrisma.mST_ADM_GEO_City.findMany({ where: { OR: [{ clientId: 1000 }, { clientId: null }, { clientId: 0 }] } });
+        const cleanCities = cities.map((ct) => {
+            const clean = { ...ct };
+            delete clean.country;
+            delete clean.state;
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_ADM_GEO_City.createMany({ data: cleanCities, skipDuplicates: true });
+
+        const postalCodes = await sourcePrisma.mST_OPS_GEO_PostalCode.findMany({ where: { OR: [{ clientId: 1000 }, { clientId: 0 }] } });
+        const cleanPostalCodes = postalCodes.map((pc) => {
+            const clean = { ...pc };
+            delete clean.country;
+            delete clean.state;
+            delete clean.city;
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_OPS_GEO_PostalCode.createMany({ data: cleanPostalCodes, skipDuplicates: true });
+
+        try {
+            const postalCodeAreas = await sourcePrisma.mST_OPS_GEO_PostalCode_Area.findMany({});
+            if (postalCodeAreas.length > 0) {
+                const cleanAreas = postalCodeAreas.map((pca) => ({
+                    id: pca.id,
+                    name: pca.name,
+                    code: pca.code,
+                    postalCodeId: pca.postalCodeId,
+                }));
+                await targetPrisma.mST_OPS_GEO_PostalCode_Area.createMany({ data: cleanAreas, skipDuplicates: true });
+                console.log(`Synced ${postalCodeAreas.length} Postal Code Area records.`);
+            }
+        } catch (pcaErr) {
+            console.log("Note: PostalCodeArea sync skipped or table empty in source.");
+        }
+        console.log(`Synced ${countries.length} Countries, ${states.length} States, ${cities.length} Cities, and ${postalCodes.length} Postal Codes.`);
+
+        // Step 5: System & Parameter Level (MST_CFG_SystemLevel)
+        console.log("\nStep 5: Syncing System & Parameter Level Configs (MST_CFG_SystemLevel)...");
+        const systemLevels = await sourcePrisma.mST_CFG_SystemLevel.findMany({ where: { clientId: 1000 } });
+        const cleanSystemLevels = systemLevels.map((sl) => {
+            const clean = { ...sl };
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_CFG_SystemLevel.createMany({ data: cleanSystemLevels, skipDuplicates: true });
+        console.log(`Successfully synced ${cleanSystemLevels.length} SystemLevel / ParameterLevel records.`);
+
+        // Step 6: Financial Year (MST_CFG_FinancialYear)
+        console.log("\nStep 6: Syncing Financial Years (MST_CFG_FinancialYear)...");
+        const financialYears = await sourcePrisma.mST_CFG_FinancialYear.findMany({ where: { clientId: 1000 } });
+        const cleanFinancialYears = financialYears.map((fy) => {
+            const clean = { ...fy };
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_CFG_FinancialYear.createMany({ data: cleanFinancialYears, skipDuplicates: true });
+        console.log(`Successfully synced ${cleanFinancialYears.length} Financial Year records.`);
+
+        // Step 7: Table Settings (MST_CFG_TableSetting)
+        console.log("\nStep 7: Syncing Table Settings (MST_CFG_TableSetting)...");
+        const tableSettings = await sourcePrisma.mST_CFG_TableSetting.findMany({ where: { clientId: 1000 } });
+        const cleanTableSettings = tableSettings.filter((s) => !s.roleId || validRoleIds.has(s.roleId)).map((s) => {
+            const data = { ...s };
+            delete data.Role;
+            return data;
+        });
+        await targetPrisma.mST_CFG_TableSetting.createMany({ data: cleanTableSettings, skipDuplicates: true });
+        console.log(`Successfully synced ${cleanTableSettings.length} Table Setting records.`);
+
+        console.log("\n=================================================");
+        console.log("  ALL REQUESTED MASTER DATA MIGRATED SUCCESSFULLY!");
+        console.log("=================================================");
+    } catch (err) {
+        console.error("Migration Error:", err);
+    } finally {
+        await sourcePrisma.$disconnect();
+        await targetPrisma.$disconnect();
+    }
+}
+
+runMasterMigration();

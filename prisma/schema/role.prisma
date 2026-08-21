@@ -18,6 +18,7 @@ model MST_GBL_Role {
   company          MST_ADM_Company?                      @relation(fields: [companyId], references: [id])
   employee         MST_ADM_Employee[]
   generalCodErole  MST_GBL_GeneralCode_ClientWise_Role[]
+  tableSettings    MST_CFG_TableSetting[]
   deletedBy        String?
   deletedAt        DateTime?
   deleted          Boolean                               @default(false)

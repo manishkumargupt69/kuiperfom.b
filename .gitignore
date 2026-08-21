@@ -1,0 +1,7 @@
+node_modules/
+.env
+node_modules
+utils/*firebase*.json
+utils/*serviceAccount*.json
+.idea/
+logs/

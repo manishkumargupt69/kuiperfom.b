@@ -22,6 +22,7 @@ model MST_ADM_GEO_Country {
   State              MST_ADM_GEO_State[]
   User               MST_ADM_User[]
   City               MST_ADM_GEO_City[]
+  PostalCode         MST_OPS_GEO_PostalCode[]
   companyId          String?
   ownerCompany       MST_ADM_Company?              @relation("CountryOwnerCompany", fields: [companyId], references: [id])
   deletedBy          String?

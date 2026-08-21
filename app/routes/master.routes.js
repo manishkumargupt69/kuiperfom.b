@@ -9,6 +9,9 @@ const itemWorkGroupController = require('../modules/masterData/fleet/itemWorkGro
 const itemWorkSubGroupController = require('../modules/masterData/fleet/itemWorkSubGroup/itemWorkSubGroup.controller');
 const itemController = require('../modules/masterData/inventory/item/item.controller');
 const systemLevelController = require('../modules/masterData/configuration/systemLevel/systemLevel.controller');
+const financialYearController = require('../modules/masterData/configuration/financialYear/financialYear.controller');
+const tableSettingController = require('../modules/masterData/configuration/tableSetting/tableSetting.controller');
+const postalCodeController = require('../modules/masterData/operationalData/geo/postalCode/postalCode.controller');
 
 module.exports = (app) => {
     app.use('/client', clientController);
@@ -22,5 +25,8 @@ module.exports = (app) => {
     app.use('/itemWorkSubGroup', itemWorkSubGroupController);
     app.use('/item', itemController);
     app.use('/systemLevel', systemLevelController);
+    app.use('/financialYear', financialYearController);
+    app.use('/tableSetting', tableSettingController);
+    app.use('/postalCode', postalCodeController);
 };
 
