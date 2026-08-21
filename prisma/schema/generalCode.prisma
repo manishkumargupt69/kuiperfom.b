@@ -37,6 +37,8 @@ model MST_GBL_GeneralCode {
   itemListAfterUse              MST_INV_Item[]                                 @relation("AfterUse")
   typePrefix                    MST_ADM_DOC_Number[]
   docType                       MST_GBL_DocumentType[]
+  workItemSkillMappingSkills    MST_FLT_Work_Item_Skill_Mapping_Detail[]      @relation("WorkItemSKills")
+  workItemSkillMappingLabels    MST_FLT_Work_Item_Skill_Mapping_Detail[]      @relation("WorkItemLabels")
 
   @@unique([codeType, codeValue, clientId, companyId, deleted])
   @@schema("public")

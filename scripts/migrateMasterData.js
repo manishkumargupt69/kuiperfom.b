@@ -14,6 +14,8 @@
  *  - Table Settings (MST_CFG_TableSetting)
  *  - Prefix Master / Doc Numbers (MST_ADM_DOC_Number)
  *  - Document Types (MST_GBL_DocumentType)
+ *  - Item Work Group, Work Sub Group & Inventory Items (MST_FLT_Item_Work_Group, MST_FLT_Item_Work_Sub_Group, MST_INV_Item)
+ *  - Work Item Skill Mappings (Header & Details)
  *
  * Usage:
  *  node scripts/migrateMasterData.js
@@ -247,6 +249,98 @@ async function runMasterMigration() {
             console.log(`Synced ${cleanDocNumbers.length} Prefix Master / Doc Number records.`);
         } catch (dnErr) {
             console.log("Note: Prefix Master / Doc Number sync skipped or error:", dnErr.message);
+        }
+
+        // Step 8.5: Work Groups, Work Sub Groups & Inventory Items
+        console.log("\nStep 8.5: Syncing Work Groups, Work Sub Groups & Inventory Items...");
+        try {
+            const workGroups = await sourcePrisma.mST_FLT_Item_Work_Group.findMany({});
+            const cleanWorkGroups = workGroups.filter((wg) => validGeneralCodeIds.has(wg.itemWorkGroupId)).map((wg) => {
+                const clean = { ...wg };
+                delete clean.itemWorkGroup;
+                delete clean.company;
+                return clean;
+            });
+            await targetPrisma.mST_FLT_Item_Work_Group.createMany({ data: cleanWorkGroups, skipDuplicates: true });
+            console.log(`Synced ${cleanWorkGroups.length} Item Work Group records.`);
+
+            const targetWorkGroupIds = new Set((await targetPrisma.mST_FLT_Item_Work_Group.findMany({ select: { id: true } })).map((wg) => wg.id));
+
+            const workSubGroups = await sourcePrisma.mST_FLT_Item_Work_Sub_Group.findMany({});
+            const cleanWorkSubGroups = workSubGroups.filter((wsg) => targetWorkGroupIds.has(wsg.itemWorkGroupMasterId) && validGeneralCodeIds.has(wsg.itemWorkSubGroupId)).map((wsg) => {
+                const clean = { ...wsg };
+                delete clean.itemWorkGroupMaster;
+                delete clean.itemWorkSubGroup;
+                delete clean.company;
+                return clean;
+            });
+            await targetPrisma.mST_FLT_Item_Work_Sub_Group.createMany({ data: cleanWorkSubGroups, skipDuplicates: true });
+            console.log(`Synced ${cleanWorkSubGroups.length} Item Work Sub Group records.`);
+
+            const items = await sourcePrisma.mST_INV_Item.findMany({});
+            const cleanItems = items.map((item) => {
+                const clean = { ...item };
+                delete clean.usedInItemCode;
+                delete clean.afterUse;
+                delete clean.depreciationMethod;
+                delete clean.metalType;
+                delete clean.product;
+                delete clean.assetType;
+                delete clean.fsnCategory;
+                delete clean.goodsService;
+                delete clean.invTrackingMethod;
+                delete clean.itemType;
+                delete clean.purpose;
+                delete clean.workGroup;
+                delete clean.workSubGroup;
+                delete clean.itemSubGroup;
+                delete clean.company;
+                clean.itemSubGroupId = null;
+                clean.usedInItemCodeId = null;
+                clean.goodsServiceId = validGeneralCodeIds.has(clean.goodsServiceId) ? clean.goodsServiceId : [...validGeneralCodeIds][0];
+                clean.itemTypeId = validGeneralCodeIds.has(clean.itemTypeId) ? clean.itemTypeId : [...validGeneralCodeIds][0];
+                clean.purposeId = validGeneralCodeIds.has(clean.purposeId) ? clean.purposeId : [...validGeneralCodeIds][0];
+                return clean;
+            });
+            await targetPrisma.mST_INV_Item.createMany({ data: cleanItems, skipDuplicates: true });
+            console.log(`Synced ${cleanItems.length} Inventory Item (Work Item) records.`);
+        } catch (itemErr) {
+            console.log("Note: Work Group / Item sync error:", itemErr.message);
+        }
+
+        // Step 9: Work Item Skill Mappings (Header & Details)
+        console.log("\nStep 9: Syncing Work Item Skill Mappings (Header & Details)...");
+        try {
+            const headers = await sourcePrisma.mST_FLT_Work_Item_Skill_Mapping_Header.findMany({});
+            const cleanHeaders = headers.map((h) => {
+                const clean = { ...h };
+                delete clean.workGroup;
+                delete clean.company;
+                delete clean.maintenanceWorkItems;
+                return clean;
+            });
+            await targetPrisma.mST_FLT_Work_Item_Skill_Mapping_Header.createMany({ data: cleanHeaders, skipDuplicates: true });
+            console.log(`Synced ${cleanHeaders.length} Work Item Skill Mapping Header records.`);
+
+            const targetHeaderIds = new Set((await targetPrisma.mST_FLT_Work_Item_Skill_Mapping_Header.findMany({ select: { id: true } })).map((h) => h.id));
+            const targetItemIds = new Set((await targetPrisma.mST_INV_Item.findMany({ select: { id: true } })).map((i) => i.id));
+            const targetWorkSubGroupIds = new Set((await targetPrisma.mST_FLT_Item_Work_Sub_Group.findMany({ select: { id: true } })).map((wsg) => wsg.id));
+
+            const details = await sourcePrisma.mST_FLT_Work_Item_Skill_Mapping_Detail.findMany({});
+            const cleanDetails = details.filter((d) => targetHeaderIds.has(d.maintenanceWorkGroupId) && targetWorkSubGroupIds.has(d.workSubGroupId) && targetItemIds.has(d.workItemId)).map((d) => {
+                const clean = { ...d };
+                delete clean.maintenanceWorkGroup;
+                delete clean.workSubGroup;
+                delete clean.workItem;
+                delete clean.skill;
+                delete clean.label;
+                delete clean.company;
+                return clean;
+            });
+            await targetPrisma.mST_FLT_Work_Item_Skill_Mapping_Detail.createMany({ data: cleanDetails, skipDuplicates: true });
+            console.log(`Synced ${cleanDetails.length} Work Item Skill Mapping Detail records.`);
+        } catch (wiErr) {
+            console.log("Note: Work Item Skill Mapping sync error:", wiErr.message);
         }
 
         console.log("\n=================================================");

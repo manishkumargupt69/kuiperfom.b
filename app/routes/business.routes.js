@@ -3,6 +3,8 @@ const locationController = require('../modules/operation/location/location.contr
 const workRequestController = require('../modules/operation/workRequest/workRequest.controller');
 const incidentController = require('../modules/operation/incident/incident.controller');
 const logisticsController = require('../modules/operation/logistics/logistics.controller');
+const workItemSkillMappingController = require('../modules/masterData/fleet/workItemSkillMapping/workItemSkillMapping.controller');
+const workItemDetailSkillMappingController = require('../modules/masterData/fleet/workItemDetailSkillMapping/workItemDetailSkillMapping.controller');
 
 module.exports = (app) => {
     app.use('/attendance', attendanceController);
@@ -10,4 +12,6 @@ module.exports = (app) => {
     app.use('/work-request', workRequestController);
     app.use('/incident', incidentController);
     app.use('/logistics', logisticsController);
+    app.use('/workItemSkillMapping', workItemSkillMappingController);
+    app.use('/workItemDetailSkillMapping', workItemDetailSkillMappingController);
 };

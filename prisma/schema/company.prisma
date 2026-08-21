@@ -52,6 +52,8 @@ model MST_ADM_Company {
   PostalCode                     MST_OPS_GEO_PostalCode[]
   prefixMaster                   MST_ADM_DOC_Number[]
   docType                        MST_GBL_DocumentType[]
+  maintenanceWorkItems           MST_FLT_Work_Item_Skill_Mapping_Header[]
+  workItemSkillMappingDetails    MST_FLT_Work_Item_Skill_Mapping_Detail[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

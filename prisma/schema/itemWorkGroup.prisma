@@ -20,6 +20,7 @@ model MST_FLT_Item_Work_Group {
   subGroups            MST_FLT_Item_Work_Sub_Group[]
   itemList             MST_INV_Item[]                           @relation("work_Group")
   workRequests         OPS_Work_Request[]
+  maintenanceWorkItems MST_FLT_Work_Item_Skill_Mapping_Header[] @relation("MaintenanceWorkItemGroup")
 
   @@unique([itemWorkGroupId, clientId, companyId])
   @@index([clientId, companyId])
@@ -49,6 +50,7 @@ model MST_FLT_Item_Work_Sub_Group {
   deleted                              Boolean                                       @default(false)
   itemList                             MST_INV_Item[]                                @relation("workSub_Group")
   workRequests                         OPS_Work_Request[]
+  workItemSkillMappingDetails          MST_FLT_Work_Item_Skill_Mapping_Detail[]
 
   @@unique([itemWorkGroupMasterId, itemWorkSubGroupId, clientId, companyId])
   @@index([clientId, companyId])

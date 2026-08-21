@@ -90,6 +90,7 @@ model MST_INV_Item {
   company                              MST_ADM_Company?                              @relation(fields: [companyId], references: [id])
   usedByItems                          MST_INV_Item[]                                @relation("UsedInRelation")
   workRequests                         OPS_Work_Request[]
+  maintenanceWorkItems                 MST_FLT_Work_Item_Skill_Mapping_Detail[]
   deletedBy                            String?
   deletedAt                            DateTime?
   deleted                              Boolean                                       @default(false)
