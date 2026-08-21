@@ -2,16 +2,20 @@ const prisma = require('../../../shared/prisma/prisma');
 const AppError = require('../../../shared/errors/AppError');
 
 /**
- * Format Work Request record into clean, refined output
+ * Format Work Request record into clean list output (8 requested fields + id)
  */
 function formatWorkRequestList(req) {
     if (!req) return null;
+    const wgName = req.workGroup?.itemWorkGroupName || req.workGroup?.itemWorkGroup?.codeValue || req.workGroup?.itemWorkGroup?.codeName || req.workGroup?.groupName || req.workGroup?.description || null;
+    const wsgName = req.workSubGroup?.itemWorkSubGroupName || req.workSubGroup?.itemWorkSubGroup?.codeValue || req.workSubGroup?.itemWorkSubGroup?.codeName || req.workSubGroup?.subGroupName || req.workSubGroup?.description || null;
+    const wiName = req.workItem?.itemName || req.workItem?.description || req.workItem?.itemCode || req.workItem?.name || null;
+
     return {
         id: req.id,
         requestNumber: req.requestNumber,
-        workGroupName: req.workGroup?.groupName || req.workGroup?.name || null,
-        workSubGroupName: req.workSubGroup?.subGroupName || req.workSubGroup?.name || null,
-        workItemName: req.workItem?.itemName || req.workItem?.name || null,
+        workGroupName: wgName,
+        workSubGroupName: wsgName,
+        workItemName: wiName,
         targetCompletionDate: req.targetCompletionDate,
         status: req.status,
         progressPercent: req.progressPercent,
@@ -19,19 +23,26 @@ function formatWorkRequestList(req) {
     };
 }
 
+/**
+ * Format Work Request record into full detailed output
+ */
 function formatWorkRequest(req) {
     if (!req) return null;
+    const wgName = req.workGroup?.itemWorkGroupName || req.workGroup?.itemWorkGroup?.codeValue || req.workGroup?.itemWorkGroup?.codeName || req.workGroup?.groupName || req.workGroup?.description || null;
+    const wsgName = req.workSubGroup?.itemWorkSubGroupName || req.workSubGroup?.itemWorkSubGroup?.codeValue || req.workSubGroup?.itemWorkSubGroup?.codeName || req.workSubGroup?.subGroupName || req.workSubGroup?.description || null;
+    const wiName = req.workItem?.itemName || req.workItem?.description || req.workItem?.itemCode || req.workItem?.name || null;
+
     return {
         id: req.id,
         requestNumber: req.requestNumber,
         workGroupId: req.workGroupId,
-        workGroupName: req.workGroup?.groupName || req.workGroup?.name || null,
+        workGroupName: wgName,
         workGroupCode: req.workGroup?.groupCode || req.workGroup?.code || null,
         workSubGroupId: req.workSubGroupId,
-        workSubGroupName: req.workSubGroup?.subGroupName || req.workSubGroup?.name || null,
+        workSubGroupName: wsgName,
         workSubGroupCode: req.workSubGroup?.subGroupCode || req.workSubGroup?.code || null,
         workItemId: req.workItemId,
-        workItemName: req.workItem?.itemName || req.workItem?.name || null,
+        workItemName: wiName,
         workItemCode: req.workItem?.itemCode || req.workItem?.code || null,
         targetCompletionDate: req.targetCompletionDate,
         assignedToUserId: req.assignedToUserId,
@@ -128,8 +139,12 @@ async function createWorkRequest(payload) {
             },
         },
         include: {
-            workGroup: true,
-            workSubGroup: true,
+            workGroup: {
+                include: { itemWorkGroup: true },
+            },
+            workSubGroup: {
+                include: { itemWorkSubGroup: true },
+            },
             workItem: true,
             assignedToUser: {
                 select: { id: true, name: true, email: true, mobile: true },
@@ -198,8 +213,12 @@ async function updateWorkRequest(id, payload) {
             },
         },
         include: {
-            workGroup: true,
-            workSubGroup: true,
+            workGroup: {
+                include: { itemWorkGroup: true },
+            },
+            workSubGroup: {
+                include: { itemWorkSubGroup: true },
+            },
             workItem: true,
             assignedToUser: { select: { id: true, name: true, email: true } },
             createdBy: { select: { id: true, name: true, email: true } },
@@ -255,8 +274,12 @@ async function updateWorkRequestStatus(id, payload) {
             },
         },
         include: {
-            workGroup: true,
-            workSubGroup: true,
+            workGroup: {
+                include: { itemWorkGroup: true },
+            },
+            workSubGroup: {
+                include: { itemWorkSubGroup: true },
+            },
             workItem: true,
             assignedToUser: {
                 select: { id: true, name: true, email: true, mobile: true },
@@ -308,8 +331,8 @@ async function getWorkRequests(query = {}) {
         where.OR = [
             { requestNumber: { contains: search, mode: 'insensitive' } },
             { remarks: { contains: search, mode: 'insensitive' } },
-            { workGroup: { groupName: { contains: search, mode: 'insensitive' } } },
-            { workSubGroup: { subGroupName: { contains: search, mode: 'insensitive' } } },
+            { workGroup: { itemWorkGroupName: { contains: search, mode: 'insensitive' } } },
+            { workSubGroup: { itemWorkSubGroupName: { contains: search, mode: 'insensitive' } } },
         ];
     }
 
@@ -322,8 +345,12 @@ async function getWorkRequests(query = {}) {
         prisma.oPS_Work_Request.findMany({
             where,
             include: {
-                workGroup: true,
-                workSubGroup: true,
+                workGroup: {
+                    include: { itemWorkGroup: true },
+                },
+                workSubGroup: {
+                    include: { itemWorkSubGroup: true },
+                },
                 workItem: true,
                 assignedToUser: {
                     select: { id: true, name: true, email: true, mobile: true },
@@ -338,7 +365,7 @@ async function getWorkRequests(query = {}) {
         }),
     ]);
 
-    const formattedList = items.map(formatWorkRequest);
+    const formattedList = items.map(formatWorkRequestList);
 
     return {
         data: formattedList,
@@ -358,8 +385,12 @@ async function getWorkRequestById(id) {
     const request = await prisma.oPS_Work_Request.findUnique({
         where: { id },
         include: {
-            workGroup: true,
-            workSubGroup: true,
+            workGroup: {
+                include: { itemWorkGroup: true },
+            },
+            workSubGroup: {
+                include: { itemWorkSubGroup: true },
+            },
             workItem: true,
             assignedToUser: {
                 select: { id: true, name: true, email: true, mobile: true },
