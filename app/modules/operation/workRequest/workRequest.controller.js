@@ -225,32 +225,85 @@ const handleUpdateStatus = async (req) => {
     return ok(data, 'Work request status updated successfully');
 };
 
+const extractUploadedFilesAndUrls = async (req) => {
+    let voiceNoteUrl = req.body?.voiceNoteUrl;
+    let mediaUrls = Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls : (req.body?.mediaUrls ? [req.body.mediaUrls] : []);
+
+    const files = req.files || (req.file ? [req.file] : []);
+    if (files && files.length > 0) {
+        const filePaths = files.map((f) => f.path);
+        const uploadedResults = await GCSUploader.uploadMultipleToGCS(filePaths, 'work-request');
+
+        files.forEach((f, idx) => {
+            const resultUrl = uploadedResults[idx]?.publicUrl;
+            if (!resultUrl) return;
+
+            const isAudio = (f.mimetype || '').includes('audio') || (f.originalname || '').match(/\.(mp3|wav|m4a|aac|ogg|webm)$/i) || f.fieldname === 'voiceNote' || f.fieldname === 'voiceNoteFile';
+            if (isAudio) {
+                voiceNoteUrl = resultUrl;
+            } else {
+                mediaUrls.push(resultUrl);
+            }
+        });
+    }
+
+    return { voiceNoteUrl, mediaUrls: [...new Set(mediaUrls)] };
+};
+
 const handleStartWorkRequest = async (req) => {
-    const payload = { ...req.body, actionById: req.user?.id };
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
     const data = await workRequestService.startWorkRequest(req.params.id, payload);
     return ok(data, 'Work request marked as STARTED');
 };
 
 const handleCompleteWorkRequest = async (req) => {
-    const payload = { ...req.body, actionById: req.user?.id };
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
     const data = await workRequestService.completeWorkRequest(req.params.id, payload);
     return ok(data, 'Work request marked as COMPLETED');
 };
 
 const handleHoldWorkRequest = async (req) => {
-    const payload = { ...req.body, actionById: req.user?.id };
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
     const data = await workRequestService.holdWorkRequest(req.params.id, payload);
     return ok(data, 'Work request marked as HOLD');
 };
 
 const handleAddPhotoVideo = async (req) => {
-    const payload = { ...req.body, actionById: req.user?.id };
+    const { mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
     const data = await workRequestService.addPhotoVideo(req.params.id, payload);
     return ok(data, 'Photo/Video attached successfully');
 };
 
 const handleAddVoiceNote = async (req) => {
-    const payload = { ...req.body, actionById: req.user?.id };
+    const { voiceNoteUrl } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        actionById: req.user?.id,
+    };
     const data = await workRequestService.addVoiceNote(req.params.id, payload);
     return ok(data, 'Voice Note attached successfully');
 };
@@ -376,123 +429,21 @@ router.put('/update-status-work-request/:id', requestHandler(handleUpdateStatus)
  *       200:
  *         description: Work request marked as STARTED
  */
-router.put('/action/start/:id', requestHandler(handleStartWorkRequest));
-router.put('/action-start/:id', requestHandler(handleStartWorkRequest));
+router.put('/action/start/:id', uploadTicketAttachment.any(), requestHandler(handleStartWorkRequest));
+router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(handleStartWorkRequest));
 
-/**
- * @swagger
- * /work-request/action/complete/{id}:
- *   put:
- *     summary: Action Button - Complete Work Request (Status -> COMPLETED, Progress 100%)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/ActionCompleteRequest'
- *     responses:
- *       200:
- *         description: Work request marked as COMPLETED
- */
-router.put('/action/complete/:id', requestHandler(handleCompleteWorkRequest));
-router.put('/action-complete/:id', requestHandler(handleCompleteWorkRequest));
+router.put('/action/complete/:id', uploadTicketAttachment.any(), requestHandler(handleCompleteWorkRequest));
+router.put('/action-complete/:id', uploadTicketAttachment.any(), requestHandler(handleCompleteWorkRequest));
 
-/**
- * @swagger
- * /work-request/action/hold/{id}:
- *   put:
- *     summary: Action Button - Hold Work Request (Status -> HOLD)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/ActionHoldRequest'
- *     responses:
- *       200:
- *         description: Work request marked as HOLD
- */
-router.put('/action/hold/:id', requestHandler(handleHoldWorkRequest));
-router.put('/action-hold/:id', requestHandler(handleHoldWorkRequest));
+router.put('/action/hold/:id', uploadTicketAttachment.any(), requestHandler(handleHoldWorkRequest));
+router.put('/action-hold/:id', uploadTicketAttachment.any(), requestHandler(handleHoldWorkRequest));
 
-/**
- * @swagger
- * /work-request/action/photo-video/{id}:
- *   put:
- *     summary: Action Button - Upload Photo / Video
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/ActionPhotoVideoRequest'
- *     responses:
- *       200:
- *         description: Photo/Video attached successfully
- */
-router.put('/action/photo-video/:id', requestHandler(handleAddPhotoVideo));
-router.put('/action-photo-video/:id', requestHandler(handleAddPhotoVideo));
-router.put('/action-media/:id', requestHandler(handleAddPhotoVideo));
+router.put('/action/photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
+router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
+router.put('/action-media/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
 
-/**
- * @swagger
- * /work-request/action/voice-note/{id}:
- *   put:
- *     summary: Action Button - Upload Voice Note
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/ActionVoiceNoteRequest'
- *     responses:
- *       200:
- *         description: Voice note attached successfully
- */
-router.put('/action/voice-note/:id', requestHandler(handleAddVoiceNote));
-router.put('/action-voice-note/:id', requestHandler(handleAddVoiceNote));
+router.put('/action/voice-note/:id', uploadTicketAttachment.any(), requestHandler(handleAddVoiceNote));
+router.put('/action-voice-note/:id', uploadTicketAttachment.any(), requestHandler(handleAddVoiceNote));
 
 /**
  * @swagger
