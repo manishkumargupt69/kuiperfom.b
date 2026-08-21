@@ -1348,12 +1348,13 @@ const createLog = ({ table }) => {
         const oldData = await prisma[table].findUnique({ where: { id } });
         const logs = [];
 
-        const TableName = tableSettingMap[table];
-
-        // 2️⃣ Fetch ChangeLogConfig for this table
-        const config = await prisma.CFG_Audit_Log_Config.findFirst({
-            where: { tableName: TableName }
-        });
+        // 2️⃣ Fetch ChangeLogConfig for this table if available
+        let config = null;
+        if (prisma.CFG_Audit_Log_Config) {
+            config = await prisma.CFG_Audit_Log_Config.findFirst({
+                where: { tableName: TableName }
+            });
+        }
 
         // Extract fields from config
         let configuredFields = null;
@@ -1442,7 +1443,7 @@ const createLog = ({ table }) => {
         }
 
         // 4️⃣ Create logs if any
-        if (logs.length > 0) {
+        if (logs.length > 0 && prisma.SU_Audit_Log) {
             await prisma.SU_Audit_Log.createMany({ data: logs });
         }
     };
