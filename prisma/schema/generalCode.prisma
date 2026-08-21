@@ -41,6 +41,7 @@ model MST_GBL_GeneralCode {
   workItemSkillMappingLabels    MST_FLT_Work_Item_Skill_Mapping_Detail[]      @relation("WorkItemLabels")
   accountHeadStatement          MST_ACT_AccountHead[]                          @relation("AccountHeadStatement")
   uomType                       MST_GBL_UOM[]
+  shipPoint                     MST_OPS_ShipPoint[]
 
   @@unique([codeType, codeValue, clientId, companyId, deleted])
   @@schema("public")

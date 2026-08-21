@@ -60,6 +60,7 @@ model MST_ADM_Company {
   AccountGroup                   MST_ACT_AccountGroup[]
   AccountHead                    MST_ACT_AccountHead[]
   AccountSubGroup                MST_ACT_AccountSubGroup[]
+  shipPoint                      MST_OPS_ShipPoint[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

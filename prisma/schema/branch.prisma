@@ -46,6 +46,7 @@ model MST_ADM_Branch {
   state                        MST_ADM_GEO_State?                 @relation(fields: [stateId], references: [id])
   userBranch                   MST_ADM_User_Branch[]
   pickupOrders                 OPS_Pickup_Delivery_Order[]
+  shipPoint                    MST_OPS_ShipPoint[]
 
   @@unique([clientId, branchCode, companyId, branchName])
   @@schema("public")

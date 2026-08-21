@@ -17,6 +17,7 @@ const hsnCodeController = require('../modules/masterData/inventory/hsnCode/hsnCo
 const uomController = require('../modules/masterData/global/uom/uom.controller');
 const itemGroupController = require('../modules/masterData/inventory/itemGroup/itemGroup.controller');
 const itemSubGroupController = require('../modules/masterData/inventory/itemSubGroup/itemSubGroup.controller');
+const shipPointController = require('../modules/masterData/operationalData/shipPoint/shipPoint.controller');
 
 module.exports = (app) => {
     app.use('/client', clientController);
@@ -38,5 +39,6 @@ module.exports = (app) => {
     app.use('/uom', uomController);
     app.use('/itemGroup', itemGroupController);
     app.use('/itemSubGroup', itemSubGroupController);
+    app.use('/shipPoint', shipPointController);
 };
 
