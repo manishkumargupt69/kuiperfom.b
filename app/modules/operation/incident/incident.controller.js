@@ -2,6 +2,8 @@ const router = require('express').Router();
 const { requestHandler, ok, created } = require('../../../shared/http/reqHandler');
 const incidentService = require('./incident.service');
 const authService = require('../../../auth/auth.service');
+const { uploadTicketAttachment } = require('../../../shared/files/multerUploader');
+const GCSUploader = require('../../../shared/files/GCSUploader');
 
 /**
  * @swagger
@@ -171,6 +173,23 @@ const handleUpdateStatus = async (req) => {
     };
     const data = await incidentService.updateIncidentStatus(req.params.id, payload);
     return ok(data, 'Incident status updated successfully');
+};
+
+const handleAddPhotoVideo = async (req) => {
+    let mediaUrls = Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls : (req.body?.mediaUrls ? [req.body.mediaUrls] : []);
+    const files = req.files || (req.file ? [req.file] : []);
+    if (files.length > 0) {
+        const uploaded = await GCSUploader.uploadMultipleToGCS(files.map((f) => f.path), 'incident');
+        const uploadedUrls = uploaded.map((u) => u.publicUrl);
+        mediaUrls = [...mediaUrls, ...uploadedUrls];
+    }
+    const payload = {
+        ...req.body,
+        mediaUrls,
+        actionById: req.user?.id,
+    };
+    const data = await incidentService.addPhotoVideo(req.params.id, payload);
+    return ok(data, 'Photo/Video attached to incident successfully');
 };
 
 const handleGetHistory = async (req) => {
@@ -347,5 +366,41 @@ router.patch('/update-status/:id', requestHandler(handleUpdateStatus));
  */
 router.get('/:id/history', requestHandler(handleGetHistory));
 router.get('/history-incident/:id', requestHandler(handleGetHistory));
+
+/**
+ * @swagger
+ * /incident/action/photo-video/{id}:
+ *   put:
+ *     summary: Action Button - Upload Photo / Video File to Incident
+ *     tags: [Incident]
+ *     security:
+ *       - TokenAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               remarks:
+ *                 type: string
+ *                 description: Photo/Video remarks
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *                 description: Select photo or video files from disk
+ *     responses:
+ *       200:
+ *         description: Photo/Video attached to incident successfully
+ */
+router.put('/action/photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
+router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
 
 module.exports = router;

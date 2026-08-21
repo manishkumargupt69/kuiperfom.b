@@ -366,10 +366,51 @@ async function getIncidentHistory(id) {
     }));
 }
 
+/**
+ * Action Button: Add Photo / Video to Incident
+ */
+async function addPhotoVideo(id, payload) {
+    const { mediaUrls, remarks, actionById } = payload;
+    const existing = await prisma.oPS_Incident.findUnique({ where: { id } });
+    if (!existing) {
+        throw AppError.notFound('Incident not found');
+    }
+
+    const currentMedia = Array.isArray(existing.mediaUrls) ? existing.mediaUrls : [];
+    const newMedia = Array.isArray(mediaUrls) ? mediaUrls : (mediaUrls ? [mediaUrls] : []);
+    const mergedMedia = [...new Set([...currentMedia, ...newMedia])];
+
+    const updated = await prisma.oPS_Incident.update({
+        where: { id },
+        data: {
+            mediaUrls: mergedMedia,
+            history: {
+                create: {
+                    status: existing.status,
+                    remarks: remarks || 'Photo/Video attached',
+                    mediaUrls: newMedia,
+                    actionById: actionById || null,
+                },
+            },
+        },
+        include: {
+            reportedBy: { select: { id: true, name: true, email: true } },
+            assignedTo: { select: { id: true, name: true, email: true } },
+            history: {
+                include: { actionBy: { select: { id: true, name: true } } },
+                orderBy: { actionAt: 'desc' },
+            },
+        },
+    });
+
+    return formatIncident(updated);
+}
+
 module.exports = {
     createIncident,
     updateIncident,
     updateIncidentStatus,
+    addPhotoVideo,
     getIncidents,
     getIncidentById,
     getIncidentHistory,
