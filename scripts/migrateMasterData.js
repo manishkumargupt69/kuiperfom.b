@@ -4,7 +4,7 @@
  *
  * Migrates:
  *  - Clients & Companies
- *  - Menus, Roles (clientId=1000), Role-Menu Mappings
+ *  - Menus, Roles (clientId=1000), Role-Menu Mappings & Default Menu Permissions
  *  - Super Admin User & linked Employee records
  *  - GEO Data (Country, State, City, PostalCode, PostalCodeArea)
  *  - System & Parameter Level Configs (MST_CFG_SystemLevel)
@@ -52,10 +52,20 @@ async function runMasterMigration() {
         await targetPrisma.mST_ADM_Company.createMany({ data: cleanCompanies, skipDuplicates: true });
         console.log(`Synced ${clients.length} Clients and ${companies.length} Companies.`);
 
-        // Step 2: Menus, Roles (clientId = 1000) & Mappings
-        console.log("\nStep 2: Syncing Menus, Roles, and Role-Menu Mappings...");
+        // Step 2: Menus, Roles (clientId = 1000), Role-Menu Mappings & Default Menu Permissions
+        console.log("\nStep 2: Syncing Menus, Roles, Role-Menu Mappings, and Menu Permissions...");
         const menus = await sourcePrisma.mST_GBL_Menu.findMany({});
         await targetPrisma.mST_GBL_Menu.createMany({ data: menus, skipDuplicates: true });
+
+        const validMenuIds = new Set(menus.map((m) => m.id));
+
+        const menuPerms = await sourcePrisma.mST_GBL_Menu_Permission.findMany({});
+        const cleanPerms = menuPerms.filter((p) => validMenuIds.has(p.componentId)).map((p) => {
+            const clean = { ...p };
+            delete clean.component;
+            return clean;
+        });
+        await targetPrisma.mST_GBL_Menu_Permission.createMany({ data: cleanPerms, skipDuplicates: true });
 
         const roles = await sourcePrisma.mST_GBL_Role.findMany({ where: { clientId: 1000 } });
         const cleanRoles = roles.map((r) => {
@@ -69,7 +79,7 @@ async function runMasterMigration() {
         const roleIds = roles.map((r) => r.id);
         const roleMenus = await sourcePrisma.mST_GBL_Role_Menu.findMany({ where: { roleId: { in: roleIds } } });
         await targetPrisma.mST_GBL_Role_Menu.createMany({ data: roleMenus, skipDuplicates: true });
-        console.log(`Synced ${menus.length} Menus, ${roles.length} Roles, and ${roleMenus.length} Role-Menu mappings.`);
+        console.log(`Synced ${menus.length} Menus, ${cleanPerms.length} Menu Permissions, ${roles.length} Roles, and ${roleMenus.length} Role-Menu mappings.`);
 
         // Step 3: Super Admin User
         console.log("\nStep 3: Syncing Super Admin User...");
