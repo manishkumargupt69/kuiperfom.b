@@ -507,6 +507,8 @@ router.post('/search-postalCode' ,  (req, res, next) => {
         };
     }
 
+    req.body.include = { area: true, ...(req.body.include || {}) };
+
     return requestHandler(fetchAllData)(req, res, next);
 });
 
@@ -515,6 +517,7 @@ router.post('/details-postalCode/:id' , (req, res, next) => {
         req.body.clientId = [req.user.clientId , 1000];
         req.body.companyId = [req.headers['company'] ,""];
     }
+    req.body.include = { area: true, ...(req.body.include || {}) };
     return requestHandler(fetchById)(req, res, next);
 });
 
