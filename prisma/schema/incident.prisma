@@ -11,8 +11,10 @@ model OPS_Incident {
   assignedToId      String?
   assignedTo        MST_ADM_User?          @relation("AssignedIncidents", fields: [assignedToId], references: [id])
   remarks           String?
+  mediaUrls         Json?
+  voiceNoteUrl      String?
   companyId         String?
-  company           MST_ADM_Company?        @relation(fields: [companyId], references: [id])
+  company           MST_ADM_Company?       @relation(fields: [companyId], references: [id])
   clientId          Int?
   createdAt         DateTime               @default(now())
   updatedAt         DateTime?              @updatedAt
@@ -24,15 +26,16 @@ model OPS_Incident {
 }
 
 model OPS_Incident_History {
-  id         String       @id @default(uuid())
-  incidentId String
-  incident   OPS_Incident @relation(fields: [incidentId], references: [id])
-  status     String
-  remarks    String?
-  mediaUrls  Json?
-  actionById String?
-  actionBy   MST_ADM_User? @relation(fields: [actionById], references: [id])
-  actionAt   DateTime     @default(now())
+  id           String       @id @default(uuid())
+  incidentId   String
+  incident     OPS_Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  status       String
+  remarks      String?
+  mediaUrls    Json?
+  voiceNoteUrl String?
+  actionById   String?
+  actionBy     MST_ADM_User? @relation(fields: [actionById], references: [id])
+  actionAt     DateTime     @default(now())
 
   @@index([incidentId, actionAt])
   @@schema("public")

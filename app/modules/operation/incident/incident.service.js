@@ -1,6 +1,9 @@
 const prisma = require('../../../shared/prisma/prisma');
 const AppError = require('../../../shared/errors/AppError');
 
+/**
+ * Generate sequential Incident Number (e.g. INC-20260821-0001)
+ */
 async function generateIncidentNumber() {
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `INC-${todayStr}-`;
@@ -15,6 +18,10 @@ async function generateIncidentNumber() {
     return `${prefix}${nextSeq}`;
 }
 
+/**
+ * 3.7 & 4.3 Create / Report Incident
+ * Default status: PENDING
+ */
 async function createIncident(payload) {
     const {
         incidentTypeId,
@@ -24,9 +31,10 @@ async function createIncident(payload) {
         reportedById,
         assignedToId,
         remarks,
+        mediaUrls,
+        voiceNoteUrl,
         companyId,
         clientId,
-        mediaUrls,
     } = payload;
 
     if (!title) {
@@ -46,6 +54,8 @@ async function createIncident(payload) {
             reportedById: reportedById || null,
             assignedToId: assignedToId || null,
             remarks: remarks || null,
+            mediaUrls: mediaUrls || null,
+            voiceNoteUrl: voiceNoteUrl || null,
             companyId: companyId || null,
             clientId: clientId ? parseInt(clientId, 10) : null,
             history: {
@@ -53,20 +63,95 @@ async function createIncident(payload) {
                     status: 'PENDING',
                     remarks: remarks || 'Incident reported',
                     mediaUrls: mediaUrls || null,
+                    voiceNoteUrl: voiceNoteUrl || null,
                     actionById: reportedById || null,
                 },
             },
         },
         include: {
-            history: true,
+            reportedBy: {
+                select: { id: true, name: true, email: true, mobile: true },
+            },
+            assignedTo: {
+                select: { id: true, name: true, email: true, mobile: true },
+            },
+            history: {
+                include: {
+                    actionBy: { select: { id: true, name: true } },
+                },
+                orderBy: { actionAt: 'desc' },
+            },
         },
     });
 
     return incident;
 }
 
+/**
+ * Edit Incident
+ */
+async function updateIncident(id, payload) {
+    const existing = await prisma.oPS_Incident.findUnique({ where: { id } });
+    if (!existing) {
+        throw AppError.notFound('Incident not found');
+    }
+
+    const {
+        title,
+        description,
+        incidentTypeId,
+        incidentSubTypeId,
+        assignedToId,
+        remarks,
+        mediaUrls,
+        voiceNoteUrl,
+        actionById,
+    } = payload;
+
+    const updateData = {};
+    if (title !== undefined) updateData.title = title;
+    if (description !== undefined) updateData.description = description;
+    if (incidentTypeId !== undefined) updateData.incidentTypeId = incidentTypeId;
+    if (incidentSubTypeId !== undefined) updateData.incidentSubTypeId = incidentSubTypeId;
+    if (assignedToId !== undefined) updateData.assignedToId = assignedToId;
+    if (remarks !== undefined) updateData.remarks = remarks;
+    if (mediaUrls !== undefined) updateData.mediaUrls = mediaUrls;
+    if (voiceNoteUrl !== undefined) updateData.voiceNoteUrl = voiceNoteUrl;
+
+    const updated = await prisma.oPS_Incident.update({
+        where: { id },
+        data: {
+            ...updateData,
+            history: {
+                create: {
+                    status: existing.status,
+                    remarks: remarks || 'Incident updated',
+                    mediaUrls: mediaUrls || existing.mediaUrls,
+                    voiceNoteUrl: voiceNoteUrl || existing.voiceNoteUrl,
+                    actionById: actionById || null,
+                },
+            },
+        },
+        include: {
+            reportedBy: { select: { id: true, name: true, email: true } },
+            assignedTo: { select: { id: true, name: true, email: true } },
+            history: {
+                include: { actionBy: { select: { id: true, name: true } } },
+                orderBy: { actionAt: 'desc' },
+            },
+        },
+    });
+
+    return updated;
+}
+
+/**
+ * 4.3 Action Buttons / Status Update for Incident
+ * Supports Statuses: PENDING, STARTED, RESOLVED, HOLD, CANCELLED
+ * Allows uploading Photo/Video (mediaUrls), Voice Note (voiceNoteUrl), and Remarks
+ */
 async function updateIncidentStatus(id, payload) {
-    const { status, remarks, mediaUrls, actionById } = payload;
+    const { status, remarks, mediaUrls, voiceNoteUrl, actionById } = payload;
 
     const existing = await prisma.oPS_Incident.findUnique({
         where: { id },
@@ -76,22 +161,36 @@ async function updateIncidentStatus(id, payload) {
         throw AppError.notFound('Incident not found');
     }
 
+    const nextStatus = status || existing.status;
+
     const updated = await prisma.oPS_Incident.update({
         where: { id },
         data: {
-            ...(status ? { status } : {}),
-            ...(remarks ? { remarks } : {}),
+            status: nextStatus,
+            ...(remarks !== undefined ? { remarks } : {}),
+            ...(mediaUrls !== undefined ? { mediaUrls } : {}),
+            ...(voiceNoteUrl !== undefined ? { voiceNoteUrl } : {}),
             history: {
                 create: {
-                    status: status || existing.status,
-                    remarks: remarks || null,
+                    status: nextStatus,
+                    remarks: remarks || `Incident status updated to ${nextStatus}`,
                     mediaUrls: mediaUrls || null,
+                    voiceNoteUrl: voiceNoteUrl || null,
                     actionById: actionById || null,
                 },
             },
         },
         include: {
+            reportedBy: {
+                select: { id: true, name: true, email: true },
+            },
+            assignedTo: {
+                select: { id: true, name: true, email: true },
+            },
             history: {
+                include: {
+                    actionBy: { select: { id: true, name: true } },
+                },
                 orderBy: { actionAt: 'desc' },
             },
         },
@@ -100,45 +199,86 @@ async function updateIncidentStatus(id, payload) {
     return updated;
 }
 
-async function getIncidents(query) {
-    const { reportedById, assignedToId, status, search } = query;
+/**
+ * 4.3 View and Report Incident List (Search & Sort)
+ * Filter by reportedById, assignedToId, status, incidentTypeId, incidentSubTypeId, search, pagination, sorting
+ */
+async function getIncidents(query = {}) {
+    const {
+        reportedById,
+        assignedToId,
+        status,
+        incidentTypeId,
+        incidentSubTypeId,
+        search,
+        page = 1,
+        limit = 50,
+        sortBy = 'createdAt',
+        sortOrder = 'desc',
+    } = query;
+
     const where = {};
 
     if (reportedById) where.reportedById = reportedById;
     if (assignedToId) where.assignedToId = assignedToId;
     if (status) where.status = status;
+    if (incidentTypeId) where.incidentTypeId = incidentTypeId;
+    if (incidentSubTypeId) where.incidentSubTypeId = incidentSubTypeId;
 
     if (search) {
         where.OR = [
             { incidentNumber: { contains: search, mode: 'insensitive' } },
             { title: { contains: search, mode: 'insensitive' } },
             { description: { contains: search, mode: 'insensitive' } },
+            { remarks: { contains: search, mode: 'insensitive' } },
         ];
     }
 
-    return prisma.oPS_Incident.findMany({
-        where,
-        include: {
-            reportedBy: {
-                select: { id: true, name: true, email: true },
+    const pageNum = parseInt(page, 10) || 1;
+    const limitNum = parseInt(limit, 10) || 50;
+    const skip = (pageNum - 1) * limitNum;
+
+    const [total, items] = await Promise.all([
+        prisma.oPS_Incident.count({ where }),
+        prisma.oPS_Incident.findMany({
+            where,
+            include: {
+                reportedBy: {
+                    select: { id: true, name: true, email: true, mobile: true },
+                },
+                assignedTo: {
+                    select: { id: true, name: true, email: true, mobile: true },
+                },
             },
-            assignedTo: {
-                select: { id: true, name: true, email: true },
-            },
+            skip,
+            take: limitNum,
+            orderBy: { [sortBy]: sortOrder.toLowerCase() === 'asc' ? 'asc' : 'desc' },
+        }),
+    ]);
+
+    return {
+        items,
+        meta: {
+            total,
+            page: pageNum,
+            limit: limitNum,
+            totalPages: Math.ceil(total / limitNum),
         },
-        orderBy: { createdAt: 'desc' },
-    });
+    };
 }
 
+/**
+ * Get Incident Details with History
+ */
 async function getIncidentById(id) {
     const incident = await prisma.oPS_Incident.findUnique({
         where: { id },
         include: {
             reportedBy: {
-                select: { id: true, name: true, email: true },
+                select: { id: true, name: true, email: true, mobile: true },
             },
             assignedTo: {
-                select: { id: true, name: true, email: true },
+                select: { id: true, name: true, email: true, mobile: true },
             },
             history: {
                 include: {
@@ -156,9 +296,29 @@ async function getIncidentById(id) {
     return incident;
 }
 
+/**
+ * View History Timeline for Incident
+ */
+async function getIncidentHistory(id) {
+    const existing = await prisma.oPS_Incident.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) {
+        throw AppError.notFound('Incident not found');
+    }
+
+    return prisma.oPS_Incident_History.findMany({
+        where: { incidentId: id },
+        include: {
+            actionBy: { select: { id: true, name: true, email: true } },
+        },
+        orderBy: { actionAt: 'desc' },
+    });
+}
+
 module.exports = {
     createIncident,
+    updateIncident,
     updateIncidentStatus,
     getIncidents,
     getIncidentById,
+    getIncidentHistory,
 };
