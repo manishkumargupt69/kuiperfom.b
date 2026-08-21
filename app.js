@@ -120,11 +120,11 @@ app.use((req, res, next) => {
 require('./app/router')(app);
 
 // Swagger
-app.get(['/swagger.json', '/api-docs/swagger.json'], (req, res) => {
+app.get(['/swagger.json', '/api-docs/swagger.json', '/fom-api/swagger.json', '/fom-api/api-docs/swagger.json'], (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.send(getSwaggerDocs(req));
 });
-app.use('/api-docs', swaggerUi.serve, (req, res, next) => {
+app.use(['/api-docs', '/fom-api/api-docs'], swaggerUi.serve, (req, res, next) => {
     const swaggerDocs = getSwaggerDocs(req);
     return swaggerUi.setup(swaggerDocs, swaggerUiOptions)(req, res, next);
 });
