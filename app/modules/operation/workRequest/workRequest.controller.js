@@ -195,6 +195,9 @@ const handleGetHistory = async (req) => {
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     requestBody:
  *       required: true
  *       content:
@@ -210,6 +213,9 @@ const handleGetHistory = async (req) => {
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     parameters:
  *       - name: assignedToUserId
  *         in: query

@@ -86,12 +86,10 @@ const buildSwaggerOptions = (req) => ({
             },
         },
         security: [
-            {
-                TokenAuth: [],
-                CompanyHeader: [],
-                RoleHeader: [],
-                BranchHeader: [],
-            },
+            { TokenAuth: [] },
+            { CompanyHeader: [] },
+            { RoleHeader: [] },
+            { BranchHeader: [] },
         ],
     },
     apis: ['./app/**/*.js'],
