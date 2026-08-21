@@ -85,7 +85,10 @@ model MST_INV_Item {
   purpose                              MST_GBL_GeneralCode                           @relation("purpose", fields: [purposeId], references: [id])
   workGroup                            MST_FLT_Item_Work_Group?                      @relation("work_Group", fields: [workGroupId], references: [id])
   workSubGroup                         MST_FLT_Item_Work_Sub_Group?                  @relation("workSub_Group", fields: [workSubGroupId], references: [id])
+  itemGroup                            MST_INV_Item_Group?                           @relation(fields: [itemGroupId], references: [id])
   itemSubGroup                         MST_INV_Item_Sub_Group?                       @relation(fields: [itemSubGroupId], references: [id])
+  hsnSacCode                           MST_INV_HsnCode?                              @relation(fields: [hsnSacCodeId], references: [id])
+  account                              MST_ACT_AccountMaster?                        @relation(fields: [accountId], references: [id])
   companyId                            String?
   company                              MST_ADM_Company?                              @relation(fields: [companyId], references: [id])
   usedByItems                          MST_INV_Item[]                                @relation("UsedInRelation")

@@ -16,6 +16,8 @@
  *  - Document Types (MST_GBL_DocumentType)
  *  - Item Work Group, Work Sub Group & Inventory Items (MST_FLT_Item_Work_Group, MST_FLT_Item_Work_Sub_Group, MST_INV_Item)
  *  - Work Item Skill Mappings (Header & Details)
+ *  - HSN SAC Codes, UOM, Item Group & Sub Group
+ *  - Account Head, Account Group, Account Sub Group, Account Master, Account Ledger & Configuration
  *
  * Usage:
  *  node scripts/migrateMasterData.js
@@ -171,22 +173,141 @@ async function runMasterMigration() {
         try {
             const postalCodeAreas = await sourcePrisma.mST_OPS_GEO_PostalCode_Area.findMany({});
             if (postalCodeAreas.length > 0) {
-                const cleanAreas = postalCodeAreas.map((pca) => ({
+                const targetPostalCodeIds = new Set((await targetPrisma.mST_OPS_GEO_PostalCode.findMany({ select: { id: true } })).map((pc) => pc.id));
+                const cleanAreas = postalCodeAreas.filter((pca) => targetPostalCodeIds.has(pca.postalCodeId)).map((pca) => ({
                     id: pca.id,
                     name: pca.name,
                     code: pca.code,
                     postalCodeId: pca.postalCodeId,
                 }));
                 await targetPrisma.mST_OPS_GEO_PostalCode_Area.createMany({ data: cleanAreas, skipDuplicates: true });
-                console.log(`Synced ${postalCodeAreas.length} Postal Code Area records.`);
+                console.log(`Synced ${cleanAreas.length} Postal Code Area records.`);
             }
         } catch (pcaErr) {
-            console.log("Note: PostalCodeArea sync skipped or table empty in source.");
+            console.log("Note: PostalCodeArea sync skipped or error:", pcaErr.message);
         }
-        console.log(`Synced ${countries.length} Countries, ${states.length} States, ${cities.length} Cities, and ${postalCodes.length} Postal Codes.`);
 
-        // Step 5: System & Parameter Level (MST_CFG_SystemLevel)
-        console.log("\nStep 5: Syncing System & Parameter Level Configs (MST_CFG_SystemLevel)...");
+        // Step 5: HSN SAC, UOM, Accounts & Financial Configs
+        console.log("\nStep 5: Syncing HSN SAC Codes & UOM...");
+        try {
+            const hsnCodes = await sourcePrisma.mST_INV_HsnCode.findMany({});
+            const cleanHsn = hsnCodes.map((h) => {
+                const clean = { ...h };
+                delete clean.company;
+                delete clean.itemLists;
+                return clean;
+            });
+            await targetPrisma.mST_INV_HsnCode.createMany({ data: cleanHsn, skipDuplicates: true });
+            console.log(`Synced ${cleanHsn.length} HSN SAC Code records.`);
+        } catch (hsnErr) {
+            console.log("Note: HSN Code sync error:", hsnErr.message);
+        }
+
+        try {
+            const uoms = await sourcePrisma.mST_GBL_UOM.findMany({});
+            const targetGeneralCodes = await targetPrisma.mST_GBL_GeneralCode.findMany({ select: { id: true } });
+            const validGeneralCodeIds = new Set(targetGeneralCodes.map((gc) => gc.id));
+            const cleanUoms = uoms.filter((u) => validGeneralCodeIds.has(u.typeId)).map((u) => {
+                const clean = { ...u };
+                delete clean.type;
+                return clean;
+            });
+            await targetPrisma.mST_GBL_UOM.createMany({ data: cleanUoms, skipDuplicates: true });
+            console.log(`Synced ${cleanUoms.length} UOM records.`);
+        } catch (uomErr) {
+            console.log("Note: UOM sync error:", uomErr.message);
+        }
+
+        // Step 6: Accounts (AccountHead, AccountGroup, AccountSubGroup, AccountMaster, Ledger)
+        console.log("\nStep 6: Syncing Account Masters (Head, Group, SubGroup, AccountMaster)...");
+        try {
+            const heads = await sourcePrisma.mST_ACT_AccountHead.findMany({});
+            const cleanHeads = heads.map((h) => {
+                const clean = { ...h };
+                delete clean.company;
+                delete clean.accountStatement;
+                delete clean.AccountGroup;
+                delete clean.AccountSubGroup;
+                delete clean.AccountMaster;
+                delete clean.accountLedgerConfiguration;
+                return clean;
+            });
+            await targetPrisma.mST_ACT_AccountHead.createMany({ data: cleanHeads, skipDuplicates: true });
+            console.log(`Synced ${cleanHeads.length} Account Head records.`);
+
+            const targetHeadIds = new Set((await targetPrisma.mST_ACT_AccountHead.findMany({ select: { id: true } })).map((h) => h.id));
+
+            const groups = await sourcePrisma.mST_ACT_AccountGroup.findMany({});
+            const cleanGroups = groups.filter((g) => targetHeadIds.has(g.accountHeadId)).map((g) => {
+                const clean = { ...g };
+                delete clean.accountHead;
+                delete clean.company;
+                delete clean.AccountSubGroup;
+                delete clean.AccountMaster;
+                delete clean.accountLedgerGroup1;
+                delete clean.accountLedgerGroup2;
+                delete clean.accountLedgerGroup3;
+                delete clean.accountLedgerGroup4;
+                delete clean.accountLedgerConfiguration;
+                return clean;
+            });
+            await targetPrisma.mST_ACT_AccountGroup.createMany({ data: cleanGroups, skipDuplicates: true });
+            console.log(`Synced ${cleanGroups.length} Account Group records.`);
+
+            const targetGroupIds = new Set((await targetPrisma.mST_ACT_AccountGroup.findMany({ select: { id: true } })).map((g) => g.id));
+
+            const subGroups = await sourcePrisma.mST_ACT_AccountSubGroup.findMany({});
+            const cleanSubGroups = subGroups.filter((sg) => targetHeadIds.has(sg.accountHeadId) && targetGroupIds.has(sg.accountGroupId)).map((sg) => {
+                const clean = { ...sg };
+                delete clean.accountHead;
+                delete clean.accountGroup;
+                delete clean.company;
+                delete clean.AccountMaster;
+                delete clean.accountLedgerConfiguration;
+                return clean;
+            });
+            await targetPrisma.mST_ACT_AccountSubGroup.createMany({ data: cleanSubGroups, skipDuplicates: true });
+            console.log(`Synced ${cleanSubGroups.length} Account SubGroup records.`);
+
+            const targetSubGroupIds = new Set((await targetPrisma.mST_ACT_AccountSubGroup.findMany({ select: { id: true } })).map((sg) => sg.id));
+
+            const accounts = await sourcePrisma.mST_ACT_AccountMaster.findMany({});
+            const cleanAccounts = accounts.filter((a) => targetHeadIds.has(a.accountHeadId) && targetGroupIds.has(a.accountGroupId) && targetSubGroupIds.has(a.accountSubGroupId)).map((a) => {
+                const clean = { ...a };
+                delete clean.accountHead;
+                delete clean.accountGroup;
+                delete clean.accountSubGroup;
+                delete clean.branch;
+                delete clean.company;
+                delete clean.itemSubGroup;
+                delete clean.itemList;
+                delete clean.vendorAccount;
+                delete clean.accountLedgerGroup1;
+                delete clean.accountLedgerGroup2;
+                delete clean.accountLedgerGroup3;
+                delete clean.accountLedgerGroup4;
+                delete clean.creditAccountConfig;
+                delete clean.debitAccountConfig;
+                delete clean.voucherLines;
+                delete clean.trailerAccount;
+                delete clean.driverAccount;
+                delete clean.vehicleAccount;
+                delete clean.ledgerEntries;
+                clean.branchId = null;
+                clean.accountLedgerGroup1Id = null;
+                clean.accountLedgerGroup2Id = null;
+                clean.accountLedgerGroup3Id = null;
+                clean.accountLedgerGroup4Id = null;
+                return clean;
+            });
+            await targetPrisma.mST_ACT_AccountMaster.createMany({ data: cleanAccounts, skipDuplicates: true });
+            console.log(`Synced ${cleanAccounts.length} Account Master records.`);
+        } catch (actErr) {
+            console.log("Note: Account Master sync error:", actErr.message);
+        }
+
+        // Step 7: Table Settings & Configs
+        console.log("\nStep 7: Syncing System Levels & Financial Years...");
         const systemLevels = await sourcePrisma.mST_CFG_SystemLevel.findMany({ where: { clientId: 1000 } });
         const cleanSystemLevels = systemLevels.map((sl) => {
             const clean = { ...sl };
@@ -196,8 +317,6 @@ async function runMasterMigration() {
         await targetPrisma.mST_CFG_SystemLevel.createMany({ data: cleanSystemLevels, skipDuplicates: true });
         console.log(`Successfully synced ${cleanSystemLevels.length} SystemLevel / ParameterLevel records.`);
 
-        // Step 6: Financial Year (MST_CFG_FinancialYear)
-        console.log("\nStep 6: Syncing Financial Years (MST_CFG_FinancialYear)...");
         const financialYears = await sourcePrisma.mST_CFG_FinancialYear.findMany({ where: { clientId: 1000 } });
         const cleanFinancialYears = financialYears.map((fy) => {
             const clean = { ...fy };
@@ -207,8 +326,6 @@ async function runMasterMigration() {
         await targetPrisma.mST_CFG_FinancialYear.createMany({ data: cleanFinancialYears, skipDuplicates: true });
         console.log(`Successfully synced ${cleanFinancialYears.length} Financial Year records.`);
 
-        // Step 7: Table Settings (MST_CFG_TableSetting)
-        console.log("\nStep 7: Syncing Table Settings (MST_CFG_TableSetting)...");
         const tableSettings = await sourcePrisma.mST_CFG_TableSetting.findMany({ where: { clientId: 1000 } });
         const cleanTableSettings = tableSettings.filter((s) => !s.roleId || validRoleIds.has(s.roleId)).map((s) => {
             const data = { ...s };
@@ -251,9 +368,50 @@ async function runMasterMigration() {
             console.log("Note: Prefix Master / Doc Number sync skipped or error:", dnErr.message);
         }
 
-        // Step 8.5: Work Groups, Work Sub Groups & Inventory Items
-        console.log("\nStep 8.5: Syncing Work Groups, Work Sub Groups & Inventory Items...");
+        // Step 8.5: Item Group, Work Groups, Work Sub Groups & Inventory Items
+        console.log("\nStep 8.5: Syncing Item Group, Item Sub Group & Inventory Items...");
         try {
+            const departments = await sourcePrisma.mST_GBL_Department.findMany({});
+            const cleanDepts = departments.map((d) => {
+                const clean = { ...d };
+                delete clean.company;
+                delete clean.hod;
+                delete clean.user;
+                delete clean.employee;
+                clean.hodId = null;
+                return clean;
+            });
+            await targetPrisma.mST_GBL_Department.createMany({ data: cleanDepts, skipDuplicates: true });
+
+            const targetDeptIds = new Set((await targetPrisma.mST_GBL_Department.findMany({ select: { id: true } })).map((d) => d.id));
+
+            const itemGroups = await sourcePrisma.mST_INV_Item_Group.findMany({});
+            const cleanItemGroups = itemGroups.filter((ig) => targetDeptIds.has(ig.departmentId)).map((ig) => {
+                const clean = { ...ig };
+                delete clean.department;
+                delete clean.company;
+                delete clean.itemSubGroup;
+                delete clean.itemGroup;
+                return clean;
+            });
+            await targetPrisma.mST_INV_Item_Group.createMany({ data: cleanItemGroups, skipDuplicates: true });
+            console.log(`Synced ${cleanItemGroups.length} Item Group records.`);
+
+            const targetItemGroupIds = new Set((await targetPrisma.mST_INV_Item_Group.findMany({ select: { id: true } })).map((ig) => ig.id));
+
+            const itemSubGroups = await sourcePrisma.mST_INV_Item_Sub_Group.findMany({});
+            const cleanItemSubGroups = itemSubGroups.filter((isg) => targetItemGroupIds.has(isg.itemGroupId)).map((isg) => {
+                const clean = { ...isg };
+                delete clean.itemGroup;
+                delete clean.account;
+                delete clean.company;
+                delete clean.itemSubGroup;
+                clean.ledgerId = null;
+                return clean;
+            });
+            await targetPrisma.mST_INV_Item_Sub_Group.createMany({ data: cleanItemSubGroups, skipDuplicates: true });
+            console.log(`Synced ${cleanItemSubGroups.length} Item Sub Group records.`);
+
             const workGroups = await sourcePrisma.mST_FLT_Item_Work_Group.findMany({});
             const cleanWorkGroups = workGroups.filter((wg) => validGeneralCodeIds.has(wg.itemWorkGroupId)).map((wg) => {
                 const clean = { ...wg };
@@ -293,9 +451,15 @@ async function runMasterMigration() {
                 delete clean.purpose;
                 delete clean.workGroup;
                 delete clean.workSubGroup;
+                delete clean.itemGroup;
                 delete clean.itemSubGroup;
+                delete clean.hsnSacCode;
+                delete clean.account;
                 delete clean.company;
                 clean.itemSubGroupId = null;
+                clean.itemGroupId = null;
+                clean.hsnSacCodeId = null;
+                clean.accountId = null;
                 clean.usedInItemCodeId = null;
                 clean.goodsServiceId = validGeneralCodeIds.has(clean.goodsServiceId) ? clean.goodsServiceId : [...validGeneralCodeIds][0];
                 clean.itemTypeId = validGeneralCodeIds.has(clean.itemTypeId) ? clean.itemTypeId : [...validGeneralCodeIds][0];

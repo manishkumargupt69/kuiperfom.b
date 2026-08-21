@@ -17,6 +17,7 @@ model MST_GBL_Department {
   updateAt                     DateTime?
   user                         MST_ADM_User[]
   employee                     MST_ADM_Employee[]          @relation("DepartmentEmployee")
+  itemGroup                    MST_INV_Item_Group[]
   deletedBy                    String?
   deletedAt                    DateTime?
   deleted                      Boolean                     @default(false)

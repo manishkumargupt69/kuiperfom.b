@@ -4,9 +4,11 @@ model MST_INV_Item_Sub_Group {
   itemSubGroupName             String
   nameCode                     String                              @default("AUTO")
   itemGroupId                  String
+  itemGroup                    MST_INV_Item_Group                  @relation(fields: [itemGroupId], references: [id])
   itemGroupDesc                String?
   itemGroupDepartment          String
   ledgerId                     String?
+  account                      MST_ACT_AccountMaster?              @relation(fields: [ledgerId], references: [id])
   companyId                    String?
   company                      MST_ADM_Company?                    @relation(fields: [companyId], references: [id])
   isActive                     Boolean                             @default(true)

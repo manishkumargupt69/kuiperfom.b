@@ -54,6 +54,12 @@ model MST_ADM_Company {
   docType                        MST_GBL_DocumentType[]
   maintenanceWorkItems           MST_FLT_Work_Item_Skill_Mapping_Header[]
   workItemSkillMappingDetails    MST_FLT_Work_Item_Skill_Mapping_Detail[]
+  hsnCode                        MST_INV_HsnCode[]
+  ItemGroup                      MST_INV_Item_Group[]
+  AccountMaster                  MST_ACT_AccountMaster[]
+  AccountGroup                   MST_ACT_AccountGroup[]
+  AccountHead                    MST_ACT_AccountHead[]
+  AccountSubGroup                MST_ACT_AccountSubGroup[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

@@ -13,6 +13,10 @@ const financialYearController = require('../modules/masterData/configuration/fin
 const tableSettingController = require('../modules/masterData/configuration/tableSetting/tableSetting.controller');
 const postalCodeController = require('../modules/masterData/operationalData/geo/postalCode/postalCode.controller');
 const documentTypeController = require('../modules/masterData/admin/documentType/documentType.controller');
+const hsnCodeController = require('../modules/masterData/inventory/hsnCode/hsnCode.controller');
+const uomController = require('../modules/masterData/global/uom/uom.controller');
+const itemGroupController = require('../modules/masterData/inventory/itemGroup/itemGroup.controller');
+const itemSubGroupController = require('../modules/masterData/inventory/itemSubGroup/itemSubGroup.controller');
 
 module.exports = (app) => {
     app.use('/client', clientController);
@@ -30,5 +34,9 @@ module.exports = (app) => {
     app.use('/tableSetting', tableSettingController);
     app.use('/postalCode', postalCodeController);
     app.use('/documentType', documentTypeController);
+    app.use('/hsnCode', hsnCodeController);
+    app.use('/uom', uomController);
+    app.use('/itemGroup', itemGroupController);
+    app.use('/itemSubGroup', itemSubGroupController);
 };
 

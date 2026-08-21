@@ -1,0 +1,25 @@
+model ACT_TRN_Ledger {
+  id              String                 @id @default(uuid())
+  accountId       String
+  account         MST_ACT_AccountMaster  @relation(fields: [accountId], references: [id])
+  entryType       String                 // Debit / Credit
+  amount          Float
+  runningBalance  Float                  @default(0)
+  txnDate         DateTime
+  referenceType   String?                // GRN, GC, PAYMENT, etc.
+  referenceId     String?
+  referenceNumber String?
+  narration       String?
+  companyId       String?
+  clientId        Int
+  branchId        String?
+  createdByRole   String?
+  createdById     String?
+  createdBy       String
+  createdAt       DateTime               @default(now())
+
+  @@index([accountId, companyId, clientId, txnDate])
+  @@index([companyId, clientId, txnDate])
+  @@index([referenceType, referenceId])
+  @@schema("public")
+}
