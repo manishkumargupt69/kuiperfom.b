@@ -56,6 +56,7 @@ model MST_INV_Item {
   actualLifeKms                        Float?
   actualLifeMonths                     Int?
   makeId                               String?
+  make                                 MST_FLT_Oem?                                  @relation("ItemMake", fields: [makeId], references: [id])
   productId                            String?
   product                              MST_GBL_GeneralCode?                          @relation("ItemProduct", fields: [productId], references: [id])
   modelId                              String?

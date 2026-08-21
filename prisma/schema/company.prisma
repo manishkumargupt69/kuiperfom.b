@@ -61,6 +61,8 @@ model MST_ADM_Company {
   AccountHead                    MST_ACT_AccountHead[]
   AccountSubGroup                MST_ACT_AccountSubGroup[]
   shipPoint                      MST_OPS_ShipPoint[]
+  oem                            MST_FLT_Oem[]
+  oemProducts                    MST_FLT_Oem_Product[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

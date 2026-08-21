@@ -18,6 +18,8 @@ const uomController = require('../modules/masterData/global/uom/uom.controller')
 const itemGroupController = require('../modules/masterData/inventory/itemGroup/itemGroup.controller');
 const itemSubGroupController = require('../modules/masterData/inventory/itemSubGroup/itemSubGroup.controller');
 const shipPointController = require('../modules/masterData/operationalData/shipPoint/shipPoint.controller');
+const oemController = require('../modules/masterData/inventory/oem/oem.controller');
+const oemProductController = require('../modules/masterData/inventory/oem/oemProduct.controller');
 
 module.exports = (app) => {
     app.use('/client', clientController);
@@ -40,5 +42,7 @@ module.exports = (app) => {
     app.use('/itemGroup', itemGroupController);
     app.use('/itemSubGroup', itemSubGroupController);
     app.use('/shipPoint', shipPointController);
+    app.use('/oem', oemController);
+    app.use('/oem-product', oemProductController);
 };
 
