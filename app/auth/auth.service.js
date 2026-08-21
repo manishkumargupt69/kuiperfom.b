@@ -229,23 +229,33 @@ const buildCachedAuthPayload = ({ user, session, userLang, timezone, currency })
     currency,
 });
 
-const getRoleNameFromCache = async (roleId) => {
-    const cacheKey = getRoleCacheKey(roleId);
+const getRoleNameFromCache = async (roleHeader) => {
+    if (!roleHeader) return null;
+    const cacheKey = getRoleCacheKey(roleHeader);
     const cachedRole = await redisClient.getJson(cacheKey);
     if (cachedRole?.roleName) {
         return cachedRole.roleName;
     }
 
-    const scopedRole = await prisma.MST_GBL_Role.findUnique({
-        where: { id: roleId },
-        select: { roleName: true },
-    });
+    let scopedRole = null;
+    if (UUID_REGEX.test(roleHeader)) {
+        scopedRole = await prisma.MST_GBL_Role.findUnique({
+            where: { id: roleHeader },
+            select: { roleName: true },
+        });
+    } else {
+        scopedRole = await prisma.MST_GBL_Role.findFirst({
+            where: { roleName: { equals: roleHeader, mode: 'insensitive' } },
+            select: { roleName: true },
+        });
+    }
 
     if (scopedRole?.roleName) {
         await redisClient.setJson(cacheKey, scopedRole, getSafeCacheTtl(config.authCacheTtlSeconds));
+        return scopedRole.roleName;
     }
 
-    return scopedRole?.roleName || null;
+    return roleHeader;
 };
 
 const invalidateSessionTokenCache = async (token, sessionId = null) => {
@@ -1043,10 +1053,6 @@ service.validate = async (req, res, next) => {
 
         if (!roleHeader && !effectiveRoleId && !isSuperAdminToken) {
             return sendErrorResponse(req, res, AppError.badRequest('role header is required'));
-        }
-
-        if (roleHeader && !UUID_REGEX.test(roleHeader)) {
-            return sendErrorResponse(req, res, AppError.badRequest('Invalid role header'));
         }
 
         const cachedAuth = await redisClient.getJson(getAuthTokenCacheKey(authorization));
