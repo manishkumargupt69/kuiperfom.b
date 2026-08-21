@@ -1039,7 +1039,9 @@ service.validate = async (req, res, next) => {
         const tokenUser = decoded?.tokenData;
         const isSuperAdminToken = tokenUser?.isSuperAdmin || tokenUser?.role === 'SUPERADMIN' || tokenUser?.role === 'Super Admin' || tokenUser?.role === 'SUPER_ADMIN';
 
-        if (!roleHeader && !isSuperAdminToken) {
+        const effectiveRoleId = roleHeader || tokenUser?.defaultRoleId || tokenUser?.roleId || null;
+
+        if (!roleHeader && !effectiveRoleId && !isSuperAdminToken) {
             return sendErrorResponse(req, res, AppError.badRequest('role header is required'));
         }
 
@@ -1055,9 +1057,10 @@ service.validate = async (req, res, next) => {
             if (cachedAuth.session.isActive && cachedSessionExpiresAt >= now) {
                 await ensureClientIsActive(cachedAuth.user.clientId, cachedAuth.userLang || lang);
 
-                let roleName = 'Super Admin';
-                if (roleHeader) {
-                    roleName = (await getRoleNameFromCache(roleHeader)) || 'Super Admin';
+                let roleName = tokenUser?.defaultRoleName || tokenUser?.role || 'Super Admin';
+                const targetRoleId = roleHeader || effectiveRoleId;
+                if (targetRoleId) {
+                    roleName = (await getRoleNameFromCache(targetRoleId)) || roleName;
                 }
 
                 if (await shouldUpdateLastActivity(cachedAuth.session.id)) {
@@ -1137,9 +1140,10 @@ service.validate = async (req, res, next) => {
             });
         }
 
-        let roleName = (user.isSuperAdmin || user.role === 'SUPERADMIN') ? 'Super Admin' : 'USER';
-        if (roleHeader) {
-            const fetchedRole = await getRoleNameFromCache(roleHeader);
+        let roleName = (user.isSuperAdmin || user.role === 'SUPERADMIN' || user.role === 'Super Admin') ? 'Super Admin' : (user.defaultRoleName || user.role || 'USER');
+        const targetRoleId = roleHeader || effectiveRoleId;
+        if (targetRoleId) {
+            const fetchedRole = await getRoleNameFromCache(targetRoleId);
             if (fetchedRole) {
                 roleName = fetchedRole;
             }
