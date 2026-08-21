@@ -191,9 +191,21 @@ clientService.addClient = async (body) => {
 
             const createdRoles = [];
             for (const roleItem of defaultRoles) {
+                const roleCode = await commonUtil.autoGenerateCode(
+                    "MST_GBL_Role",
+                    "R",
+                    "code",
+                    createdClient.clientId,
+                    createdCompany.id,
+                    tx
+                );
+
                 const createdRole = await tx.MST_GBL_Role.create({
                     data: {
+                        code: roleCode,
                         roleName: roleItem.roleName,
+                        nameCode: roleItem.nameCode || `${roleItem.roleName} (${roleCode})`,
+                        admin: roleItem.admin ?? false,
                         description: roleItem.description,
                         clientId: createdClient.clientId,
                         companyId: createdCompany.id,
