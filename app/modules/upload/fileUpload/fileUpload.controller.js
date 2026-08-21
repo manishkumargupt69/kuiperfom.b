@@ -150,6 +150,60 @@ router.post('/fileupload', uploadExcel.single('file'), requestHandler(async (req
     }, getLabel(lang, Label.UPLOAD_SUCCESS));
 }));
 
+const { uploadImage } = require('../../../shared/files/multerUploader');
+const GCSUploader = require('../../../shared/files/GCSUploader');
+
+/**
+ * @swagger
+ * /fileupload/media:
+ *   post:
+ *     summary: Upload Photos, Videos, or Voice Notes (Returns URLs to pass in mediaUrls / voiceNoteUrl)
+ *     tags: [FileUpload]
+ *     security:
+ *       - TokenAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - files
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *                 description: Select photo, video, or audio files to upload.
+ *               folder:
+ *                 type: string
+ *                 default: "work-request"
+ *                 description: Folder category (e.g. work-request, incident).
+ *     responses:
+ *       200:
+ *         description: Media uploaded successfully.
+ */
+router.post('/media', uploadImage.array('files'), requestHandler(async (req) => {
+    const files = req.files || (req.file ? [req.file] : []);
+    if (!files || files.length === 0) {
+        throw AppError.badRequest('No file(s) provided for upload');
+    }
+
+    const folder = req.body.folder || 'work-request';
+    const uploadedResults = await GCSUploader.uploadMultipleToGCS(
+        files.map((f) => f.path),
+        folder
+    );
+
+    const urls = uploadedResults.map((res) => res.publicUrl);
+
+    return ok({
+        urls,
+        files: uploadedResults,
+    }, 'Media uploaded successfully');
+}));
+
 module.exports = router;
 
 

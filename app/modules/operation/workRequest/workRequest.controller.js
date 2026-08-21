@@ -2,6 +2,9 @@ const router = require('express').Router();
 const { requestHandler, ok, created } = require('../../../shared/http/reqHandler');
 const workRequestService = require('./workRequest.service');
 const authService = require('../../../auth/auth.service');
+const { uploadTicketAttachment } = require('../../../shared/files/multerUploader');
+const GCSUploader = require('../../../shared/files/GCSUploader');
+const AppError = require('../../../shared/errors/AppError');
 
 /**
  * @swagger
@@ -511,5 +514,54 @@ router.put('/action-voice-note/:id', requestHandler(handleAddVoiceNote));
  */
 router.get('/:id/history', requestHandler(handleGetHistory));
 router.get('/history-workRequest/:id', requestHandler(handleGetHistory));
+
+/**
+ * @swagger
+ * /work-request/upload-media:
+ *   post:
+ *     summary: Upload Local Photo, Video, or Voice Note File (Saves to local server uploads/ folder)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - files
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *                 description: Select photo, video, or audio file from local disk.
+ *     responses:
+ *       200:
+ *         description: Media uploaded successfully to local directory. Returns local file URL(s).
+ */
+const handleUploadWorkRequestMedia = async (req) => {
+    const files = req.files || (req.file ? [req.file] : []);
+    if (!files || files.length === 0) {
+        throw AppError.badRequest('No file(s) provided for upload');
+    }
+
+    const uploadedResults = await GCSUploader.uploadMultipleToGCS(
+        files.map((f) => f.path),
+        'work-request'
+    );
+
+    const urls = uploadedResults.map((res) => res.publicUrl);
+
+    return ok({
+        urls,
+        files: uploadedResults,
+    }, 'Media files uploaded to local server directory successfully');
+};
+
+router.post('/upload-media', uploadTicketAttachment.array('files'), requestHandler(handleUploadWorkRequestMedia));
+router.post('/upload-file', uploadTicketAttachment.array('files'), requestHandler(handleUploadWorkRequestMedia));
 
 module.exports = router;
