@@ -35,6 +35,8 @@ model MST_GBL_GeneralCode {
   itemWorkGroups                MST_FLT_Item_Work_Group[]                      @relation("ItemWorkGroupQuickCode")
   itemWorkSubGroups             MST_FLT_Item_Work_Sub_Group[]                  @relation("ItemWorkSubGroupQuickCode")
   itemListAfterUse              MST_INV_Item[]                                 @relation("AfterUse")
+  typePrefix                    MST_ADM_DOC_Number[]
+  docType                       MST_GBL_DocumentType[]
 
   @@unique([codeType, codeValue, clientId, companyId, deleted])
   @@schema("public")

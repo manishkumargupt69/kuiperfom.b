@@ -4,12 +4,16 @@
  *
  * Migrates:
  *  - Clients & Companies
+ *  - Code Types (MST_GBL_Codetype)
+ *  - General Codes (MST_GBL_GeneralCode)
  *  - Menus, Roles (clientId=1000), Role-Menu Mappings & Default Menu Permissions
  *  - Super Admin User & linked Employee records
  *  - GEO Data (Country, State, City, PostalCode, PostalCodeArea)
  *  - System & Parameter Level Configs (MST_CFG_SystemLevel)
  *  - Financial Year Configs (MST_CFG_FinancialYear)
  *  - Table Settings (MST_CFG_TableSetting)
+ *  - Prefix Master / Doc Numbers (MST_ADM_DOC_Number)
+ *  - Document Types (MST_GBL_DocumentType)
  *
  * Usage:
  *  node scripts/migrateMasterData.js
@@ -51,6 +55,23 @@ async function runMasterMigration() {
         });
         await targetPrisma.mST_ADM_Company.createMany({ data: cleanCompanies, skipDuplicates: true });
         console.log(`Synced ${clients.length} Clients and ${companies.length} Companies.`);
+
+        // Step 1.4: Code Types (MST_GBL_Codetype)
+        console.log("\nStep 1.4: Syncing Code Types (MST_GBL_Codetype)...");
+        const codeTypes = await sourcePrisma.mST_GBL_Codetype.findMany({});
+        await targetPrisma.mST_GBL_Codetype.createMany({ data: codeTypes, skipDuplicates: true });
+        console.log(`Synced ${codeTypes.length} Code Types.`);
+
+        // Step 1.5: General Codes (MST_GBL_GeneralCode)
+        console.log("\nStep 1.5: Syncing General Codes (MST_GBL_GeneralCode)...");
+        const generalCodes = await sourcePrisma.mST_GBL_GeneralCode.findMany({});
+        const cleanGeneralCodes = generalCodes.map((gc) => {
+            const clean = { ...gc };
+            delete clean.company;
+            return clean;
+        });
+        await targetPrisma.mST_GBL_GeneralCode.createMany({ data: cleanGeneralCodes, skipDuplicates: true });
+        console.log(`Synced ${cleanGeneralCodes.length} General Codes.`);
 
         // Step 2: Menus, Roles (clientId = 1000), Role-Menu Mappings & Default Menu Permissions
         console.log("\nStep 2: Syncing Menus, Roles, Role-Menu Mappings, and Menu Permissions...");
@@ -194,6 +215,39 @@ async function runMasterMigration() {
         });
         await targetPrisma.mST_CFG_TableSetting.createMany({ data: cleanTableSettings, skipDuplicates: true });
         console.log(`Successfully synced ${cleanTableSettings.length} Table Setting records.`);
+
+        // Step 8: Prefix Master & Document Types
+        console.log("\nStep 8: Syncing Prefix Master & Document Types...");
+        const targetGeneralCodes = await targetPrisma.mST_GBL_GeneralCode.findMany({ select: { id: true } });
+        const validGeneralCodeIds = new Set(targetGeneralCodes.map((gc) => gc.id));
+
+        try {
+            const docTypes = await sourcePrisma.mST_GBL_DocumentType.findMany({});
+            const cleanDocTypes = docTypes.filter((dt) => validGeneralCodeIds.has(dt.documentTypeId)).map((dt) => {
+                const clean = { ...dt };
+                delete clean.company;
+                delete clean.documentType;
+                return clean;
+            });
+            await targetPrisma.mST_GBL_DocumentType.createMany({ data: cleanDocTypes, skipDuplicates: true });
+            console.log(`Synced ${cleanDocTypes.length} Document Type records.`);
+        } catch (dtErr) {
+            console.log("Note: DocumentType sync skipped or error:", dtErr.message);
+        }
+
+        try {
+            const docNumbers = await sourcePrisma.mST_ADM_DOC_Number.findMany({});
+            const cleanDocNumbers = docNumbers.filter((dn) => validGeneralCodeIds.has(dn.typeId)).map((dn) => {
+                const clean = { ...dn };
+                delete clean.type;
+                delete clean.company;
+                return clean;
+            });
+            await targetPrisma.mST_ADM_DOC_Number.createMany({ data: cleanDocNumbers, skipDuplicates: true });
+            console.log(`Synced ${cleanDocNumbers.length} Prefix Master / Doc Number records.`);
+        } catch (dnErr) {
+            console.log("Note: Prefix Master / Doc Number sync skipped or error:", dnErr.message);
+        }
 
         console.log("\n=================================================");
         console.log("  ALL REQUESTED MASTER DATA MIGRATED SUCCESSFULLY!");

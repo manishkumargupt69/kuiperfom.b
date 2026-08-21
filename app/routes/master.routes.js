@@ -12,6 +12,7 @@ const systemLevelController = require('../modules/masterData/configuration/syste
 const financialYearController = require('../modules/masterData/configuration/financialYear/financialYear.controller');
 const tableSettingController = require('../modules/masterData/configuration/tableSetting/tableSetting.controller');
 const postalCodeController = require('../modules/masterData/operationalData/geo/postalCode/postalCode.controller');
+const documentTypeController = require('../modules/masterData/admin/documentType/documentType.controller');
 
 module.exports = (app) => {
     app.use('/client', clientController);
@@ -28,5 +29,6 @@ module.exports = (app) => {
     app.use('/financialYear', financialYearController);
     app.use('/tableSetting', tableSettingController);
     app.use('/postalCode', postalCodeController);
+    app.use('/documentType', documentTypeController);
 };
 

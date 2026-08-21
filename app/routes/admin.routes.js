@@ -5,6 +5,7 @@ const companyController = require('../modules/masterData/admin/company/company.c
 const countryController = require('../modules/masterData/admin/Geo/country/country.controller');
 const roleComponentController = require('../modules/masterData/admin/roleComponent/roleComponent.controller');
 const employeeController = require('../modules/masterData/admin/employee/employee.controller');
+const prefixController = require('../modules/masterData/admin/prefix/prefix.controller');
 
 module.exports = (app) => {
     app.use('/user', userController);
@@ -14,5 +15,6 @@ module.exports = (app) => {
     app.use('/country', countryController);
     app.use('/roleComponent', roleComponentController);
     app.use('/employee', employeeController);
+    app.use('/prefix', prefixController);
 };
 

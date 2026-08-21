@@ -50,6 +50,8 @@ model MST_ADM_Company {
   pickupDeliveryOrders           OPS_Pickup_Delivery_Order[]
   FinancialYear                  MST_CFG_FinancialYear[]
   PostalCode                     MST_OPS_GEO_PostalCode[]
+  prefixMaster                   MST_ADM_DOC_Number[]
+  docType                        MST_GBL_DocumentType[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])
