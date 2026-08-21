@@ -63,6 +63,86 @@ const authService = require('../../../auth/auth.service');
  *         voiceNoteUrl:
  *           type: string
  *
+ *     ActionStartRequest:
+ *       type: object
+ *       properties:
+ *         progressPercent:
+ *           type: number
+ *           format: float
+ *           example: 25.0
+ *           description: Progress percentage when starting work
+ *         remarks:
+ *           type: string
+ *           example: "Started work on site"
+ *         mediaUrls:
+ *           type: array
+ *           items:
+ *             type: string
+ *           description: Photo/Video URLs captured upon start
+ *         voiceNoteUrl:
+ *           type: string
+ *           description: Voice note URL
+ *
+ *     ActionCompleteRequest:
+ *       type: object
+ *       properties:
+ *         remarks:
+ *           type: string
+ *           example: "Work completed successfully"
+ *         mediaUrls:
+ *           type: array
+ *           items:
+ *             type: string
+ *           description: Completion photo/video evidence URLs
+ *         voiceNoteUrl:
+ *           type: string
+ *           description: Completion voice note URL
+ *
+ *     ActionHoldRequest:
+ *       type: object
+ *       properties:
+ *         remarks:
+ *           type: string
+ *           example: "Waiting for spare parts"
+ *         progressPercent:
+ *           type: number
+ *           format: float
+ *           example: 50.0
+ *         mediaUrls:
+ *           type: array
+ *           items:
+ *             type: string
+ *         voiceNoteUrl:
+ *           type: string
+ *
+ *     ActionPhotoVideoRequest:
+ *       type: object
+ *       required:
+ *         - mediaUrls
+ *       properties:
+ *         mediaUrls:
+ *           type: array
+ *           items:
+ *             type: string
+ *           example: ["https://storage.googleapis.com/bucket/photo1.jpg"]
+ *           description: Array of photo or video URLs to attach
+ *         remarks:
+ *           type: string
+ *           example: "Attached work progress photos"
+ *
+ *     ActionVoiceNoteRequest:
+ *       type: object
+ *       required:
+ *         - voiceNoteUrl
+ *       properties:
+ *         voiceNoteUrl:
+ *           type: string
+ *           example: "https://storage.googleapis.com/bucket/audio.mp3"
+ *           description: Voice note audio file URL to attach
+ *         remarks:
+ *           type: string
+ *           example: "Attached voice note explanation"
+ *
  *     WorkRequestStatusUpdate:
  *       type: object
  *       required:
@@ -88,53 +168,13 @@ const authService = require('../../../auth/auth.service');
  *         voiceNoteUrl:
  *           type: string
  *           description: Voice note audio URL
- *
- *     WorkRequest:
- *       type: object
- *       properties:
- *         id:
- *           type: string
- *         requestNumber:
- *           type: string
- *           example: WR-20260821-0001
- *         workGroupId:
- *           type: string
- *         workSubGroupId:
- *           type: string
- *         workItemId:
- *           type: string
- *         targetCompletionDate:
- *           type: string
- *           format: date-time
- *         assignedToUserId:
- *           type: string
- *         status:
- *           type: string
- *           example: PENDING
- *         progressPercent:
- *           type: number
- *           example: 0.0
- *         remarks:
- *           type: string
- *         mediaUrls:
- *           type: array
- *           items:
- *             type: string
- *         voiceNoteUrl:
- *           type: string
- *         createdAt:
- *           type: string
- *           format: date-time
- *         updatedAt:
- *           type: string
- *           format: date-time
  */
 
 /**
  * @swagger
  * tags:
  *   name: WorkRequest
- *   description: 3.6 & 4.2 Work Request Management and Work Assigned APIs
+ *   description: 3.6 & 4.2 Work Request Management and Action Button APIs
  */
 
 router.all('*', authService.validate);
@@ -180,6 +220,36 @@ const handleUpdateStatus = async (req) => {
     };
     const data = await workRequestService.updateWorkRequestStatus(req.params.id, payload);
     return ok(data, 'Work request status updated successfully');
+};
+
+const handleStartWorkRequest = async (req) => {
+    const payload = { ...req.body, actionById: req.user?.id };
+    const data = await workRequestService.startWorkRequest(req.params.id, payload);
+    return ok(data, 'Work request marked as STARTED');
+};
+
+const handleCompleteWorkRequest = async (req) => {
+    const payload = { ...req.body, actionById: req.user?.id };
+    const data = await workRequestService.completeWorkRequest(req.params.id, payload);
+    return ok(data, 'Work request marked as COMPLETED');
+};
+
+const handleHoldWorkRequest = async (req) => {
+    const payload = { ...req.body, actionById: req.user?.id };
+    const data = await workRequestService.holdWorkRequest(req.params.id, payload);
+    return ok(data, 'Work request marked as HOLD');
+};
+
+const handleAddPhotoVideo = async (req) => {
+    const payload = { ...req.body, actionById: req.user?.id };
+    const data = await workRequestService.addPhotoVideo(req.params.id, payload);
+    return ok(data, 'Photo/Video attached successfully');
+};
+
+const handleAddVoiceNote = async (req) => {
+    const payload = { ...req.body, actionById: req.user?.id };
+    const data = await workRequestService.addVoiceNote(req.params.id, payload);
+    return ok(data, 'Voice Note attached successfully');
 };
 
 const handleGetHistory = async (req) => {
@@ -277,6 +347,149 @@ router.patch('/update-status/:id', requestHandler(handleUpdateStatus));
 router.put('/update-status/:id', requestHandler(handleUpdateStatus));
 router.put('/update-status-workRequest/:id', requestHandler(handleUpdateStatus));
 router.put('/update-status-work-request/:id', requestHandler(handleUpdateStatus));
+
+/**
+ * @swagger
+ * /work-request/action/start/{id}:
+ *   put:
+ *     summary: Action Button - Start Work Request (Status -> STARTED)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionStartRequest'
+ *     responses:
+ *       200:
+ *         description: Work request marked as STARTED
+ */
+router.put('/action/start/:id', requestHandler(handleStartWorkRequest));
+router.put('/action-start/:id', requestHandler(handleStartWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/action/complete/{id}:
+ *   put:
+ *     summary: Action Button - Complete Work Request (Status -> COMPLETED, Progress 100%)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionCompleteRequest'
+ *     responses:
+ *       200:
+ *         description: Work request marked as COMPLETED
+ */
+router.put('/action/complete/:id', requestHandler(handleCompleteWorkRequest));
+router.put('/action-complete/:id', requestHandler(handleCompleteWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/action/hold/{id}:
+ *   put:
+ *     summary: Action Button - Hold Work Request (Status -> HOLD)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionHoldRequest'
+ *     responses:
+ *       200:
+ *         description: Work request marked as HOLD
+ */
+router.put('/action/hold/:id', requestHandler(handleHoldWorkRequest));
+router.put('/action-hold/:id', requestHandler(handleHoldWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/action/photo-video/{id}:
+ *   put:
+ *     summary: Action Button - Upload Photo / Video
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionPhotoVideoRequest'
+ *     responses:
+ *       200:
+ *         description: Photo/Video attached successfully
+ */
+router.put('/action/photo-video/:id', requestHandler(handleAddPhotoVideo));
+router.put('/action-photo-video/:id', requestHandler(handleAddPhotoVideo));
+router.put('/action-media/:id', requestHandler(handleAddPhotoVideo));
+
+/**
+ * @swagger
+ * /work-request/action/voice-note/{id}:
+ *   put:
+ *     summary: Action Button - Upload Voice Note
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionVoiceNoteRequest'
+ *     responses:
+ *       200:
+ *         description: Voice note attached successfully
+ */
+router.put('/action/voice-note/:id', requestHandler(handleAddVoiceNote));
+router.put('/action-voice-note/:id', requestHandler(handleAddVoiceNote));
 
 /**
  * @swagger

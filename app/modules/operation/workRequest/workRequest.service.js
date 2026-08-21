@@ -300,6 +300,121 @@ async function updateWorkRequestStatus(id, payload) {
 }
 
 /**
+ * Explicit Action Button: Start Work Request
+ */
+async function startWorkRequest(id, payload) {
+    return updateWorkRequestStatus(id, {
+        ...payload,
+        status: 'STARTED',
+    });
+}
+
+/**
+ * Explicit Action Button: Complete Work Request
+ */
+async function completeWorkRequest(id, payload) {
+    return updateWorkRequestStatus(id, {
+        ...payload,
+        status: 'COMPLETED',
+        progressPercent: payload.progressPercent !== undefined ? parseFloat(payload.progressPercent) : 100.0,
+    });
+}
+
+/**
+ * Explicit Action Button: Hold Work Request
+ */
+async function holdWorkRequest(id, payload) {
+    return updateWorkRequestStatus(id, {
+        ...payload,
+        status: 'HOLD',
+    });
+}
+
+/**
+ * Explicit Action Button: Add Photo / Video
+ */
+async function addPhotoVideo(id, payload) {
+    const { mediaUrls, remarks, actionById } = payload;
+    const existing = await prisma.oPS_Work_Request.findUnique({ where: { id } });
+    if (!existing) {
+        throw AppError.notFound('Work Request not found');
+    }
+
+    const currentMedia = Array.isArray(existing.mediaUrls) ? existing.mediaUrls : [];
+    const newMedia = Array.isArray(mediaUrls) ? mediaUrls : (mediaUrls ? [mediaUrls] : []);
+    const mergedMedia = [...new Set([...currentMedia, ...newMedia])];
+
+    const updated = await prisma.oPS_Work_Request.update({
+        where: { id },
+        data: {
+            mediaUrls: mergedMedia,
+            history: {
+                create: {
+                    status: existing.status,
+                    progressPercent: existing.progressPercent,
+                    remarks: remarks || 'Photo/Video attached',
+                    mediaUrls: newMedia,
+                    actionById: actionById || null,
+                },
+            },
+        },
+        include: {
+            workGroup: { include: { itemWorkGroup: true } },
+            workSubGroup: { include: { itemWorkSubGroup: true } },
+            workItem: true,
+            assignedToUser: { select: { id: true, name: true, email: true } },
+            createdBy: { select: { id: true, name: true, email: true } },
+            history: {
+                include: { actionBy: { select: { id: true, name: true } } },
+                orderBy: { actionAt: 'desc' },
+            },
+        },
+    });
+
+    return formatWorkRequest(updated);
+}
+
+/**
+ * Explicit Action Button: Add Voice Note
+ */
+async function addVoiceNote(id, payload) {
+    const { voiceNoteUrl, remarks, actionById } = payload;
+    const existing = await prisma.oPS_Work_Request.findUnique({ where: { id } });
+    if (!existing) {
+        throw AppError.notFound('Work Request not found');
+    }
+
+    const updated = await prisma.oPS_Work_Request.update({
+        where: { id },
+        data: {
+            voiceNoteUrl: voiceNoteUrl || existing.voiceNoteUrl,
+            history: {
+                create: {
+                    status: existing.status,
+                    progressPercent: existing.progressPercent,
+                    remarks: remarks || 'Voice Note attached',
+                    voiceNoteUrl: voiceNoteUrl || null,
+                    actionById: actionById || null,
+                },
+            },
+        },
+        include: {
+            workGroup: { include: { itemWorkGroup: true } },
+            workSubGroup: { include: { itemWorkSubGroup: true } },
+            workItem: true,
+            assignedToUser: { select: { id: true, name: true, email: true } },
+            createdBy: { select: { id: true, name: true, email: true } },
+            history: {
+                include: { actionBy: { select: { id: true, name: true } } },
+                orderBy: { actionAt: 'desc' },
+            },
+        },
+    });
+
+    return formatWorkRequest(updated);
+}
+
+/**
  * 4.2 Search & Filter Work Assigned / Work Requests
  * Support filter by assignedToUserId, createdById, status, workGroupId, search, pagination, sorting
  */
@@ -448,6 +563,11 @@ module.exports = {
     createWorkRequest,
     updateWorkRequest,
     updateWorkRequestStatus,
+    startWorkRequest,
+    completeWorkRequest,
+    holdWorkRequest,
+    addPhotoVideo,
+    addVoiceNote,
     getWorkRequests,
     getWorkRequestById,
     getWorkRequestHistory,
