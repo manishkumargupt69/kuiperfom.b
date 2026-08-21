@@ -2,6 +2,52 @@ const prisma = require('../../../shared/prisma/prisma');
 const AppError = require('../../../shared/errors/AppError');
 
 /**
+ * Format Work Request record into clean, refined output
+ */
+function formatWorkRequest(req) {
+    if (!req) return null;
+    return {
+        id: req.id,
+        requestNumber: req.requestNumber,
+        workGroupId: req.workGroupId,
+        workGroupName: req.workGroup?.groupName || req.workGroup?.name || null,
+        workGroupCode: req.workGroup?.groupCode || req.workGroup?.code || null,
+        workSubGroupId: req.workSubGroupId,
+        workSubGroupName: req.workSubGroup?.subGroupName || req.workSubGroup?.name || null,
+        workSubGroupCode: req.workSubGroup?.subGroupCode || req.workSubGroup?.code || null,
+        workItemId: req.workItemId,
+        workItemName: req.workItem?.itemName || req.workItem?.name || null,
+        workItemCode: req.workItem?.itemCode || req.workItem?.code || null,
+        targetCompletionDate: req.targetCompletionDate,
+        assignedToUserId: req.assignedToUserId,
+        assignedToUserName: req.assignedToUser?.name || null,
+        assignedToUserEmail: req.assignedToUser?.email || null,
+        createdById: req.createdById,
+        createdByUserName: req.createdBy?.name || null,
+        status: req.status,
+        progressPercent: req.progressPercent,
+        remarks: req.remarks,
+        mediaUrls: req.mediaUrls || [],
+        voiceNoteUrl: req.voiceNoteUrl,
+        createdAt: req.createdAt,
+        updatedAt: req.updatedAt || req.createdAt,
+        ...(req.history ? {
+            history: req.history.map(h => ({
+                id: h.id,
+                status: h.status,
+                progressPercent: h.progressPercent,
+                remarks: h.remarks,
+                mediaUrls: h.mediaUrls || [],
+                voiceNoteUrl: h.voiceNoteUrl,
+                actionAt: h.actionAt,
+                actionById: h.actionById,
+                actionByName: h.actionBy?.name || null,
+            }))
+        } : {}),
+    };
+}
+
+/**
  * Generate sequential Work Request Number (e.g. WR-20260821-0001)
  */
 async function generateRequestNumber() {
@@ -85,7 +131,7 @@ async function createWorkRequest(payload) {
         },
     });
 
-    return request;
+    return formatWorkRequest(request);
 }
 
 /**
@@ -141,6 +187,7 @@ async function updateWorkRequest(id, payload) {
             workSubGroup: true,
             workItem: true,
             assignedToUser: { select: { id: true, name: true, email: true } },
+            createdBy: { select: { id: true, name: true, email: true } },
             history: {
                 include: { actionBy: { select: { id: true, name: true } } },
                 orderBy: { actionAt: 'desc' },
@@ -148,7 +195,7 @@ async function updateWorkRequest(id, payload) {
         },
     });
 
-    return updated;
+    return formatWorkRequest(updated);
 }
 
 /**
@@ -199,6 +246,9 @@ async function updateWorkRequestStatus(id, payload) {
             assignedToUser: {
                 select: { id: true, name: true, email: true, mobile: true },
             },
+            createdBy: {
+                select: { id: true, name: true, email: true },
+            },
             history: {
                 include: {
                     actionBy: { select: { id: true, name: true } },
@@ -208,7 +258,7 @@ async function updateWorkRequestStatus(id, payload) {
         },
     });
 
-    return updated;
+    return formatWorkRequest(updated);
 }
 
 /**
@@ -273,8 +323,10 @@ async function getWorkRequests(query = {}) {
         }),
     ]);
 
+    const formattedList = items.map(formatWorkRequest);
+
     return {
-        items,
+        data: formattedList,
         meta: {
             total,
             page: pageNum,
@@ -313,7 +365,7 @@ async function getWorkRequestById(id) {
         throw AppError.notFound('Work Request not found');
     }
 
-    return request;
+    return formatWorkRequest(request);
 }
 
 /**
@@ -325,13 +377,25 @@ async function getWorkRequestHistory(id) {
         throw AppError.notFound('Work Request not found');
     }
 
-    return prisma.oPS_Work_Request_History.findMany({
+    const history = await prisma.oPS_Work_Request_History.findMany({
         where: { workRequestId: id },
         include: {
             actionBy: { select: { id: true, name: true, email: true } },
         },
         orderBy: { actionAt: 'desc' },
     });
+
+    return history.map(h => ({
+        id: h.id,
+        status: h.status,
+        progressPercent: h.progressPercent,
+        remarks: h.remarks,
+        mediaUrls: h.mediaUrls || [],
+        voiceNoteUrl: h.voiceNoteUrl,
+        actionAt: h.actionAt,
+        actionById: h.actionById,
+        actionByName: h.actionBy?.name || null,
+    }));
 }
 
 module.exports = {

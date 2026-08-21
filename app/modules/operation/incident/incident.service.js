@@ -2,6 +2,45 @@ const prisma = require('../../../shared/prisma/prisma');
 const AppError = require('../../../shared/errors/AppError');
 
 /**
+ * Format Incident record into clean, refined output
+ */
+function formatIncident(inc) {
+    if (!inc) return null;
+    return {
+        id: inc.id,
+        incidentNumber: inc.incidentNumber,
+        incidentTypeId: inc.incidentTypeId,
+        incidentSubTypeId: inc.incidentSubTypeId,
+        title: inc.title,
+        description: inc.description,
+        status: inc.status,
+        reportedById: inc.reportedById,
+        reportedByName: inc.reportedBy?.name || null,
+        reportedByEmail: inc.reportedBy?.email || null,
+        assignedToId: inc.assignedToId,
+        assignedToName: inc.assignedTo?.name || null,
+        assignedToEmail: inc.assignedTo?.email || null,
+        remarks: inc.remarks,
+        mediaUrls: inc.mediaUrls || [],
+        voiceNoteUrl: inc.voiceNoteUrl,
+        createdAt: inc.createdAt,
+        updatedAt: inc.updatedAt || inc.createdAt,
+        ...(inc.history ? {
+            history: inc.history.map(h => ({
+                id: h.id,
+                status: h.status,
+                remarks: h.remarks,
+                mediaUrls: h.mediaUrls || [],
+                voiceNoteUrl: h.voiceNoteUrl,
+                actionAt: h.actionAt,
+                actionById: h.actionById,
+                actionByName: h.actionBy?.name || null,
+            }))
+        } : {}),
+    };
+}
+
+/**
  * Generate sequential Incident Number (e.g. INC-20260821-0001)
  */
 async function generateIncidentNumber() {
@@ -84,7 +123,7 @@ async function createIncident(payload) {
         },
     });
 
-    return incident;
+    return formatIncident(incident);
 }
 
 /**
@@ -142,7 +181,7 @@ async function updateIncident(id, payload) {
         },
     });
 
-    return updated;
+    return formatIncident(updated);
 }
 
 /**
@@ -196,7 +235,7 @@ async function updateIncidentStatus(id, payload) {
         },
     });
 
-    return updated;
+    return formatIncident(updated);
 }
 
 /**
@@ -256,8 +295,10 @@ async function getIncidents(query = {}) {
         }),
     ]);
 
+    const formattedList = items.map(formatIncident);
+
     return {
-        items,
+        data: formattedList,
         meta: {
             total,
             page: pageNum,
@@ -293,7 +334,7 @@ async function getIncidentById(id) {
         throw AppError.notFound('Incident not found');
     }
 
-    return incident;
+    return formatIncident(incident);
 }
 
 /**
@@ -305,13 +346,24 @@ async function getIncidentHistory(id) {
         throw AppError.notFound('Incident not found');
     }
 
-    return prisma.oPS_Incident_History.findMany({
+    const history = await prisma.oPS_Incident_History.findMany({
         where: { incidentId: id },
         include: {
             actionBy: { select: { id: true, name: true, email: true } },
         },
         orderBy: { actionAt: 'desc' },
     });
+
+    return history.map(h => ({
+        id: h.id,
+        status: h.status,
+        remarks: h.remarks,
+        mediaUrls: h.mediaUrls || [],
+        voiceNoteUrl: h.voiceNoteUrl,
+        actionAt: h.actionAt,
+        actionById: h.actionById,
+        actionByName: h.actionBy?.name || null,
+    }));
 }
 
 module.exports = {
