@@ -118,6 +118,23 @@ const AppError = require('../../../shared/errors/AppError');
  *         voiceNoteUrl:
  *           type: string
  *
+ *     ActionResumeRequest:
+ *       type: object
+ *       properties:
+ *         remarks:
+ *           type: string
+ *           example: "Resuming work"
+ *         progressPercent:
+ *           type: number
+ *           format: float
+ *           example: 50.0
+ *         mediaUrls:
+ *           type: array
+ *           items:
+ *             type: string
+ *         voiceNoteUrl:
+ *           type: string
+ *
  *     ActionPhotoVideoRequest:
  *       type: object
  *       required:
@@ -286,6 +303,18 @@ const handleHoldWorkRequest = async (req) => {
     return ok(data, 'Work request marked as HOLD');
 };
 
+const handleResumeWorkRequest = async (req) => {
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
+    const data = await workRequestService.resumeWorkRequest(req.params.id, payload);
+    return ok(data, 'Work request RESUMED successfully');
+};
+
 const handleAddPhotoVideo = async (req) => {
     const { mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
@@ -425,6 +454,19 @@ router.put('/update-status-work-request/:id', requestHandler(handleUpdateStatus)
  *         application/json:
  *           schema:
  *             $ref: '#/components/schemas/ActionStartRequest'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               remarks:
+ *                 type: string
+ *               progressPercent:
+ *                 type: number
  *     responses:
  *       200:
  *         description: Work request marked as STARTED
@@ -432,16 +474,203 @@ router.put('/update-status-work-request/:id', requestHandler(handleUpdateStatus)
 router.put('/action/start/:id', uploadTicketAttachment.any(), requestHandler(handleStartWorkRequest));
 router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(handleStartWorkRequest));
 
+/**
+ * @swagger
+ * /work-request/action/resume/{id}:
+ *   put:
+ *     summary: Action Button - Resume Work Request (Status -> STARTED / RESUMED)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionResumeRequest'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               remarks:
+ *                 type: string
+ *               progressPercent:
+ *                 type: number
+ *     responses:
+ *       200:
+ *         description: Work request resumed successfully
+ */
+router.put('/action/resume/:id', uploadTicketAttachment.any(), requestHandler(handleResumeWorkRequest));
+router.put('/action-resume/:id', uploadTicketAttachment.any(), requestHandler(handleResumeWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/action/complete/{id}:
+ *   put:
+ *     summary: Action Button - Complete Work Request (Status -> COMPLETED, Progress 100%)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionCompleteRequest'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               remarks:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Work request marked as COMPLETED
+ */
 router.put('/action/complete/:id', uploadTicketAttachment.any(), requestHandler(handleCompleteWorkRequest));
 router.put('/action-complete/:id', uploadTicketAttachment.any(), requestHandler(handleCompleteWorkRequest));
 
+/**
+ * @swagger
+ * /work-request/action/hold/{id}:
+ *   put:
+ *     summary: Action Button - Hold Work Request (Status -> HOLD)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionHoldRequest'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               remarks:
+ *                 type: string
+ *               progressPercent:
+ *                 type: number
+ *     responses:
+ *       200:
+ *         description: Work request marked as HOLD
+ */
 router.put('/action/hold/:id', uploadTicketAttachment.any(), requestHandler(handleHoldWorkRequest));
 router.put('/action-hold/:id', uploadTicketAttachment.any(), requestHandler(handleHoldWorkRequest));
 
+/**
+ * @swagger
+ * /work-request/action/photo-video/{id}:
+ *   put:
+ *     summary: Action Button - Upload Photo / Video
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionPhotoVideoRequest'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               remarks:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Photo/Video attached successfully
+ */
 router.put('/action/photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
 router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
 router.put('/action-media/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
 
+/**
+ * @swagger
+ * /work-request/action/voice-note/{id}:
+ *   put:
+ *     summary: Action Button - Upload Voice Note
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ActionVoiceNoteRequest'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               remarks:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Voice note attached successfully
+ */
 router.put('/action/voice-note/:id', uploadTicketAttachment.any(), requestHandler(handleAddVoiceNote));
 router.put('/action-voice-note/:id', uploadTicketAttachment.any(), requestHandler(handleAddVoiceNote));
 

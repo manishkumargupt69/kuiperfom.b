@@ -331,6 +331,17 @@ async function holdWorkRequest(id, payload) {
 }
 
 /**
+ * Explicit Action Button: Resume Work Request
+ */
+async function resumeWorkRequest(id, payload) {
+    return updateWorkRequestStatus(id, {
+        ...payload,
+        status: 'STARTED',
+        remarks: payload.remarks || 'Work request resumed',
+    });
+}
+
+/**
  * Explicit Action Button: Add Photo / Video
  */
 async function addPhotoVideo(id, payload) {
@@ -566,6 +577,7 @@ module.exports = {
     startWorkRequest,
     completeWorkRequest,
     holdWorkRequest,
+    resumeWorkRequest,
     addPhotoVideo,
     addVoiceNote,
     getWorkRequests,
