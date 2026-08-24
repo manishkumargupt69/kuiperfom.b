@@ -140,6 +140,22 @@ const authService = require('./auth.service');
  *         application/json:
  *           schema:
  *             $ref: '#/components/schemas/Login'
+ *           examples:
+ *             PasswordLogin:
+ *               summary: Password Login Example
+ *               value:
+ *                 userId: "ankit.gaur1023@gmail.com"
+ *                 password: "Password@123"
+ *             MPINLogin:
+ *               summary: MPIN Login Example
+ *               value:
+ *                 userId: "ankit.gaur1023@gmail.com"
+ *                 mpin: "1234"
+ *             OTPLogin:
+ *               summary: OTP Login Example
+ *               value:
+ *                 userId: "8826825931"
+ *                 loginOtp: "123456"
  *     responses:
  *       200:
  *         description: Login successful

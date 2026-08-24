@@ -563,30 +563,16 @@ const {
  *                 userId:
  *                   type: string
  *                   description: User ID, Email, or Mobile (optional verification against logged-in user)
- *                   example: "ankit.gaur1023@gmail.com"
- *                 mobile:
- *                   type: string
- *                   description: Mobile number (optional fallback for userId)
- *                   example: "882682593"
  *                 oldMpin:
  *                   type: string
  *                   description: Current MPIN (encrypted or plain 4-6 digits)
- *                   example: "1234"
- *                 oldMpinIv:
- *                   type: string
- *                   description: IV used to encrypt oldMpin
- *                   example: "oldMpinIvBase64"
  *                 newMpin:
  *                   type: string
  *                   description: New MPIN (encrypted or plain 4-6 digits)
- *                   example: "5678"
- *                 newMpinIv:
- *                   type: string
- *                   description: IV used to encrypt newMpin
- *                   example: "newMpinIvBase64"
- *                 iv:
- *                   type: string
- *                   description: Optional legacy shared IV fallback
+ *               example:
+ *                 userId: "ankit.gaur1023@gmail.com"
+ *                 oldMpin: "1234"
+ *                 newMpin: "5678"
  *       responses:
  *         200:
  *           description: MPIN changed successfully
@@ -616,18 +602,12 @@ const {
  *                 userId:
  *                   type: string
  *                   description: User ID, Email, or Mobile number (optional matching check against logged-in user)
- *                   example: "ankit.gaur1023@gmail.com"
- *                 mobile:
- *                   type: string
- *                   description: Mobile number (optional fallback for userId)
- *                   example: "882682593"
  *                 mpin:
  *                   type: string
  *                   description: MPIN (encrypted or plain 4-6 digits)
- *                   example: "1234"
- *                 iv:
- *                   type: string
- *                   description: IV used to encrypt mpin
+ *               example:
+ *                 userId: "ankit.gaur1023@gmail.com"
+ *                 mpin: "1234"
  *       responses:
  *         200:
  *           description: MPIN set successfully
@@ -653,22 +633,16 @@ const {
  *                 userId:
  *                   type: string
  *                   description: User ID, Email, or Mobile number
- *                   example: "ankit.gaur1023@gmail.com"
- *                 mobile:
- *                   type: string
- *                   description: Mobile number (fallback for userId)
- *                   example: "882682593"
  *                 password:
  *                   type: string
  *                   description: User password (encrypted or plain)
- *                   example: "Password@123"
  *                 newMpin:
  *                   type: string
  *                   description: New MPIN (4-6 digits, encrypted or plain)
- *                   example: "1234"
- *                 iv:
- *                   type: string
- *                   description: Optional encryption IV
+ *               example:
+ *                 userId: "ankit.gaur1023@gmail.com"
+ *                 password: "Password@123"
+ *                 newMpin: "1234"
  *       responses:
  *         200:
  *           description: MPIN reset successfully
