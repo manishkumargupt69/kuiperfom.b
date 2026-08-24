@@ -280,28 +280,7 @@ async function updateWorkRequestStatus(id, payload) {
                     actionById: actionById || null,
                 },
             },
-        },
-        include: {
-            workGroup: {
-                include: { itemWorkGroup: true },
-            },
-            workSubGroup: {
-                include: { itemWorkSubGroup: true },
-            },
-            workItem: true,
-            assignedToUser: {
-                select: { id: true, name: true, email: true, mobile: true },
-            },
-            createdBy: {
-                select: { id: true, name: true, email: true },
-            },
-            history: {
-                include: {
-                    actionBy: { select: { id: true, name: true } },
-                },
-                orderBy: { actionAt: 'desc' },
-            },
-        },
+        }
     });
 
     return formatWorkRequest(updated);
