@@ -30,9 +30,15 @@ const resolveBasePath = (req) => {
 
 const getServerUrl = (req) => {
     if (req) {
-        const forwardedProto = req.headers['x-forwarded-proto'];
-        const protocol = forwardedProto || req.protocol || 'http';
-        const host = req.get('host');
+        let forwardedProto = req.headers?.['x-forwarded-proto'];
+        if (forwardedProto && typeof forwardedProto === 'string') {
+            forwardedProto = forwardedProto.split(',')[0].trim();
+        }
+        let protocol = String(forwardedProto || req.protocol || 'http').toLowerCase().trim();
+        if (protocol !== 'https' && protocol !== 'http') {
+            protocol = 'http';
+        }
+        const host = req.get ? req.get('host') : req.headers?.host;
         const basePath = resolveBasePath(req);
 
         if (host) {
@@ -55,6 +61,10 @@ const buildSwaggerOptions = (req) => ({
             {
                 url: getServerUrl(req),
                 description: 'Current Environment',
+            },
+            {
+                url: '/',
+                description: 'Relative Server Path',
             },
         ],
         components: {
