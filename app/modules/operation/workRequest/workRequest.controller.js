@@ -199,6 +199,8 @@ const AppError = require('../../../shared/errors/AppError');
 
 router.all('*', authService.validate);
 
+const { fetchAllData, fetchById } = require('../../../shared/helpers/masterCreator')({ table: 'OPS_Work_Request' });
+
 const handleCreateWorkRequest = async (req) => {
     const payload = {
         ...req.body,
@@ -211,6 +213,9 @@ const handleCreateWorkRequest = async (req) => {
 };
 
 const handleGetWorkRequests = async (req) => {
+    if (req.body && (req.body.page || req.body.limit || req.body.search || req.body.filters || req.body.select || req.body.include)) {
+        return fetchAllData(req);
+    }
     const query = {
         ...req.query,
         ...(req.body || {}),
@@ -220,6 +225,9 @@ const handleGetWorkRequests = async (req) => {
 };
 
 const handleGetWorkRequestById = async (req) => {
+    if (req.body && (req.body.select || req.body.include)) {
+        return fetchById(req, req.params.id);
+    }
     const data = await workRequestService.getWorkRequestById(req.params.id);
     return ok(data, 'Work request details retrieved successfully');
 };

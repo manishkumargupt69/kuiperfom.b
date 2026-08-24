@@ -50,11 +50,15 @@ runTest('MPIN format validation and secret comparison', async () => {
 });
 
 // Test 3: Module Exports Check
-runTest('Auth & User modules load without syntax errors', () => {
+runTest('Auth, User & Work Request modules load without syntax errors', () => {
     const authController = require('../app/auth/auth.controller');
     const userController = require('../app/modules/masterData/admin/user/user.controller');
+    const workRequestController = require('../app/modules/operation/workRequest/workRequest.controller');
+    const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
     assert.ok(authController, 'authController should be loaded');
     assert.ok(userController, 'userController should be loaded');
+    assert.ok(workRequestController, 'workRequestController should be loaded');
+    assert.ok(workRequestService, 'workRequestService should be loaded');
 });
 
 console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);

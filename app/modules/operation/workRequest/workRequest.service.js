@@ -173,6 +173,10 @@ async function updateWorkRequest(id, payload) {
         throw AppError.notFound('Work Request not found');
     }
 
+    if (existing.status === 'COMPLETED') {
+        throw AppError.unprocessable('Work Request is already COMPLETED and cannot be edited');
+    }
+
     const {
         workGroupId,
         workSubGroupId,
@@ -248,6 +252,10 @@ async function updateWorkRequestStatus(id, payload) {
         throw AppError.notFound('Work Request not found');
     }
 
+    if (existing.status === 'COMPLETED') {
+        throw AppError.unprocessable('Work Request is already COMPLETED and cannot be modified');
+    }
+
     const nextStatus = status || existing.status;
     let nextProgress = progressPercent !== undefined ? parseFloat(progressPercent) : existing.progressPercent;
     if (nextStatus === 'COMPLETED' && progressPercent === undefined) {
@@ -303,6 +311,13 @@ async function updateWorkRequestStatus(id, payload) {
  * Explicit Action Button: Start Work Request
  */
 async function startWorkRequest(id, payload) {
+    const existing = await prisma.oPS_Work_Request.findUnique({ where: { id }, select: { status: true } });
+    if (!existing) {
+        throw AppError.notFound('Work Request not found');
+    }
+    if (existing.status === 'COMPLETED') {
+        throw AppError.unprocessable('Work Request is already COMPLETED and cannot be started');
+    }
     return updateWorkRequestStatus(id, {
         ...payload,
         status: 'STARTED',
@@ -313,6 +328,13 @@ async function startWorkRequest(id, payload) {
  * Explicit Action Button: Complete Work Request
  */
 async function completeWorkRequest(id, payload) {
+    const existing = await prisma.oPS_Work_Request.findUnique({ where: { id }, select: { status: true } });
+    if (!existing) {
+        throw AppError.notFound('Work Request not found');
+    }
+    if (existing.status === 'COMPLETED') {
+        throw AppError.unprocessable('Work Request is already COMPLETED');
+    }
     return updateWorkRequestStatus(id, {
         ...payload,
         status: 'COMPLETED',
@@ -324,6 +346,13 @@ async function completeWorkRequest(id, payload) {
  * Explicit Action Button: Hold Work Request
  */
 async function holdWorkRequest(id, payload) {
+    const existing = await prisma.oPS_Work_Request.findUnique({ where: { id }, select: { status: true } });
+    if (!existing) {
+        throw AppError.notFound('Work Request not found');
+    }
+    if (existing.status !== 'STARTED') {
+        throw AppError.unprocessable('Work Request can only be placed on HOLD when it is in STARTED status');
+    }
     return updateWorkRequestStatus(id, {
         ...payload,
         status: 'HOLD',
@@ -334,6 +363,13 @@ async function holdWorkRequest(id, payload) {
  * Explicit Action Button: Resume Work Request
  */
 async function resumeWorkRequest(id, payload) {
+    const existing = await prisma.oPS_Work_Request.findUnique({ where: { id }, select: { status: true } });
+    if (!existing) {
+        throw AppError.notFound('Work Request not found');
+    }
+    if (existing.status !== 'HOLD') {
+        throw AppError.unprocessable('Work Request can only be RESUMED when it is in HOLD status');
+    }
     return updateWorkRequestStatus(id, {
         ...payload,
         status: 'STARTED',
