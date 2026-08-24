@@ -828,12 +828,11 @@ service.login = async (body, cookies, headers, clientIp) => {
     const financialYear = [];
 
     const supportedLanguageData = languageData.filter((language) => isSupportedLanguage(language.code));
-    const uiLabels = getUILabels(activeLang);
 
     return {
         message: 'Login Successfully',
         data: {
-            token, userData, languageData: supportedLanguageData, financialYear, uiLabels,
+            token, userData, languageData: supportedLanguageData, financialYear,
             sessionInfo: { platform, loginSource, authenticationType, expiresAt },
             websiteName: website?.codeValue,
         }
