@@ -9,6 +9,14 @@ const { exportTableReport } = require('../reporting/reportDownloadService');
 
 const DEFAULT_EXPORT_LIMIT = 10000;
 
+const getPrismaModel = (targetPrisma, table) => {
+    const client = targetPrisma || prisma;
+    if (client[table]) return client[table];
+    const camelTable = table.charAt(0).toLowerCase() + table.slice(1);
+    if (client[camelTable]) return client[camelTable];
+    throw AppError.internalServerError(`Prisma model '${table}' is not initialized on Prisma client. Please run 'npx prisma generate'.`);
+};
+
 const GEO_CLIENT_WISE_CONFIG = {
     MST_ADM_GEO_City: {
         relationKey: 'clientWiseCity',
@@ -826,7 +834,7 @@ const fetchById = ({ table }) => {
             }
 
             const query = { where, ...(select ? { select } : {}), ...(include ? { include } : {}) };
-            const data = await prisma[table].findFirst(query);
+            const data = await getPrismaModel(prisma, table).findFirst(query);
 
             if (!data) throw AppError.notFound(getLabel(lang, Label.DATA_NOT_FOUND));
 
@@ -1051,7 +1059,7 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
             // If distinct query is needed
             if (distinct) {
                 const distinctFields = Array.isArray(distinct) ? distinct : [distinct];
-                data = await prisma[table].findMany({
+                data = await getPrismaModel(prisma, table).findMany({
                     distinct: distinctFields,
                     select: select || Object.fromEntries(distinctFields.map(f => [f, true])),
                     where,
@@ -1068,7 +1076,7 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
 
                 // Otherwise, perform normal query with pagination
                 [data, totalRecords] = await Promise.all([
-                    prisma[table].findMany({
+                    getPrismaModel(prisma, table).findMany({
                         skip,
                         take: Number(limit),
                         where,
@@ -1076,7 +1084,7 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
                         include,
                         select,
                     }),
-                    prisma[table].count({ where })
+                    getPrismaModel(prisma, table).count({ where })
                 ]);
             }
 
@@ -1193,7 +1201,7 @@ const addData = ({ table }) => {
             }
 
             const result = await prisma.$transaction(async (tx) => {
-                const createdRecord = await tx[table].create({data: mainData});
+                const createdRecord = await getPrismaModel(tx, table).create({data: mainData});
 
                 if (table === 'MST_ADM_User' && requestedCompanyIds.length > 0) {
                     const userCompanyData = requestedCompanyIds.map(companyId => ({
@@ -1242,7 +1250,7 @@ const updateData = ({ table }) => {
             let { id } = req.params;
             if (/^\d+$/.test(id)) id = parseInt(id, 10);
 
-            const existing = await prisma[table].findUnique({ where: { id } });
+            const existing = await getPrismaModel(prisma, table).findUnique({ where: { id } });
             if (!existing) throw AppError.notFound(getLabel(lang, Label.DATA_NOT_FOUND));
 
             if(!(req.body && req.body.allowed)){
@@ -1288,7 +1296,7 @@ const updateData = ({ table }) => {
                         mainData.nameCode = mainData.branchName + " (" + (mainData.branchCode || existing.branchCode) + ")";
                     }
 
-                    updated = await tx[table].update({ where: { id }, data: mainData });
+                    updated = await getPrismaModel(tx, table).update({ where: { id }, data: mainData });
                 }
 
                 if (translations) {
@@ -1345,7 +1353,7 @@ const createLog = ({ table }) => {
         const newData = req.body;
 
         // 1️⃣ Fetch old record
-        const oldData = await prisma[table].findUnique({ where: { id } });
+        const oldData = await getPrismaModel(prisma, table).findUnique({ where: { id } });
         const logs = [];
 
         // 2️⃣ Fetch ChangeLogConfig for this table if available
@@ -1467,7 +1475,7 @@ const softDeleteData = ({ table, operationName = 'SoftDeleteData' }) => {
                 where: { id: { in: ids } }
             });
 
-            const existingRecords = await prisma[table].findMany({
+            const existingRecords = await getPrismaModel(prisma, table).findMany({
                 where: existingWhere,
                 select: { id: true, clientId: true },
             });
@@ -1497,7 +1505,7 @@ const softDeleteData = ({ table, operationName = 'SoftDeleteData' }) => {
                 data.active = false;
             }
 
-            const result = await prisma[table].updateMany({
+            const result = await getPrismaModel(prisma, table).updateMany({
                 where: existingWhere,
                 data
             });

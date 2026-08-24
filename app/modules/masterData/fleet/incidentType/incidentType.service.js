@@ -2,11 +2,19 @@ const prisma = require("../../../../shared/prisma/prisma");
 const commonErrorHandler = require("../../../../shared/errors/commonErrorHandler");
 const AppError = require("../../../../shared/errors/AppError");
 
+function getIncidentTypeModel() {
+    const model = prisma.mST_FLT_Incident_Type || prisma.MST_FLT_Incident_Type;
+    if (!model) {
+        throw AppError.internalServerError('Prisma model MST_FLT_Incident_Type is not initialized. Please run `npx prisma generate` on the server.');
+    }
+    return model;
+}
+
 const incidentTypeService = {};
 
 incidentTypeService.addIncidentType = async (body) => {
     try {
-        const createdType = await prisma.MST_FLT_Incident_Type.create({
+        const createdType = await getIncidentTypeModel().create({
             data: body,
         });
         return {
@@ -20,7 +28,7 @@ incidentTypeService.addIncidentType = async (body) => {
 
 incidentTypeService.updateIncidentType = async (id, body) => {
     try {
-        const existingType = await prisma.MST_FLT_Incident_Type.findUnique({
+        const existingType = await getIncidentTypeModel().findUnique({
             where: { id },
         });
 
@@ -30,7 +38,7 @@ incidentTypeService.updateIncidentType = async (id, body) => {
 
         delete body.requestedByRole;
 
-        const updatedType = await prisma.MST_FLT_Incident_Type.update({
+        const updatedType = await getIncidentTypeModel().update({
             where: { id },
             data: {
                 ...body,
