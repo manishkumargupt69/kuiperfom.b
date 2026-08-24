@@ -560,18 +560,26 @@ const {
  *                 - oldMpin
  *                 - newMpin
  *               properties:
+ *                 userId:
+ *                   type: string
+ *                   description: User ID, Email, or Mobile (optional verification against logged-in user)
+ *                   example: "ankit.gaur1023@gmail.com"
+ *                 mobile:
+ *                   type: string
+ *                   description: Mobile number (optional fallback for userId)
+ *                   example: "882682593"
  *                 oldMpin:
  *                   type: string
- *                   description: Encrypted current MPIN
- *                   example: "encryptedOldMpin"
+ *                   description: Current MPIN (encrypted or plain 4-6 digits)
+ *                   example: "1234"
  *                 oldMpinIv:
  *                   type: string
  *                   description: IV used to encrypt oldMpin
  *                   example: "oldMpinIvBase64"
  *                 newMpin:
  *                   type: string
- *                   description: Encrypted new MPIN
- *                   example: "encryptedNewMpin"
+ *                   description: New MPIN (encrypted or plain 4-6 digits)
+ *                   example: "5678"
  *                 newMpinIv:
  *                   type: string
  *                   description: IV used to encrypt newMpin
@@ -603,16 +611,20 @@ const {
  *             schema:
  *               type: object
  *               required:
- *                 - mobile
  *                 - mpin
  *               properties:
+ *                 userId:
+ *                   type: string
+ *                   description: User ID, Email, or Mobile number (optional matching check against logged-in user)
+ *                   example: "ankit.gaur1023@gmail.com"
  *                 mobile:
  *                   type: string
- *                   example: "9876543210"
+ *                   description: Mobile number (optional fallback for userId)
+ *                   example: "882682593"
  *                 mpin:
  *                   type: string
- *                   description: Encrypted MPIN
- *                   example: "encryptedMpin"
+ *                   description: MPIN (encrypted or plain 4-6 digits)
+ *                   example: "1234"
  *                 iv:
  *                   type: string
  *                   description: IV used to encrypt mpin
@@ -626,7 +638,7 @@ const {
  *
  *   /user/forgot-mpin:
  *     post:
- *       summary: Reset forgotten MPIN using user password credentials
+ *       summary: Reset forgotten MPIN using user credentials (userId / email / mobile + password)
  *       tags: [User]
  *       requestBody:
  *         required: true
@@ -635,20 +647,24 @@ const {
  *             schema:
  *               type: object
  *               required:
- *                 - mobile
  *                 - password
  *                 - newMpin
  *               properties:
+ *                 userId:
+ *                   type: string
+ *                   description: User ID, Email, or Mobile number
+ *                   example: "ankit.gaur1023@gmail.com"
  *                 mobile:
  *                   type: string
- *                   example: "9876543210"
+ *                   description: Mobile number (fallback for userId)
+ *                   example: "882682593"
  *                 password:
  *                   type: string
  *                   description: User password (encrypted or plain)
  *                   example: "Password@123"
  *                 newMpin:
  *                   type: string
- *                   description: New MPIN (4-6 digits)
+ *                   description: New MPIN (4-6 digits, encrypted or plain)
  *                   example: "1234"
  *                 iv:
  *                   type: string
@@ -710,12 +726,22 @@ const {
 
 
 router.post('/forgot-mpin', requestHandler(async (req) => {
-    const { mobile, password, newMpin, iv } = req.body;
+    const { userId, mobile, password, newMpin, iv } = req.body;
     validateForgotMpinPayload(req.body);
 
+    const identity = userId || mobile;
+
     const user = await prisma.MST_ADM_User.findFirst({
-        where: { mobile, isActive: true },
-        select: { id: true, mobile: true, pwdHash: true }
+        where: {
+            isActive: true,
+            OR: [
+                { email: { equals: identity, mode: 'insensitive' } },
+                { mobile: identity },
+                { userId: identity },
+                { id: identity }
+            ]
+        },
+        select: { id: true, mobile: true, email: true, userId: true, pwdHash: true }
     });
 
     if (!user) {
@@ -972,20 +998,29 @@ router.get('/signed-url', requestHandler(async (req) => {
 }));
 
 router.post('/set-mpin', requestHandler(async (req) => {
-    const { mobile, mpin, iv } = req.body;
+    const { userId, mobile, mpin, iv } = req.body;
     validateSetMpinPayload(req.body);
 
     const user = await prisma.MST_ADM_User.findUnique({
         where: { id: req.user.id },
-        select: { id: true, mobile: true, mpin: true }
+        select: { id: true, mobile: true, email: true, userId: true, mpin: true }
     });
 
     if (!user) {
         throw AppError.notFound('User not found');
     }
 
-    if (user.mobile !== mobile) {
-        throw AppError.unprocessable('Mobile number does not match logged in user');
+    const identity = userId || mobile;
+    if (identity) {
+        const isMatch =
+            user.id === identity ||
+            user.userId === identity ||
+            (user.email && user.email.toLowerCase() === identity.toLowerCase()) ||
+            user.mobile === identity;
+
+        if (!isMatch) {
+            throw AppError.unprocessable('User ID / Mobile does not match logged in user');
+        }
     }
 
     if (user.mpin) {
@@ -1016,17 +1051,30 @@ router.post('/set-mpin', requestHandler(async (req) => {
 }));
 
 const changeMpinHandler = requestHandler(async (req) => {
-    const { oldMpin, oldMpinIv, newMpin, newMpinIv, iv } = req.body;
+    const { userId, mobile, oldMpin, oldMpinIv, newMpin, newMpinIv, iv } = req.body;
     validateResetMpinPayload(req.body);
-    const userId = req.user.id; // From authentication middleware
+    const authUserId = req.user.id; // From authentication middleware
 
     const user = await prisma.MST_ADM_User.findUnique({
-        where: { id: userId },
-        select: { id: true, mpin: true }
+        where: { id: authUserId },
+        select: { id: true, mobile: true, email: true, userId: true, mpin: true }
     });
 
     if (!user) {
         throw AppError.notFound('User not found');
+    }
+
+    const identity = userId || mobile;
+    if (identity) {
+        const isMatch =
+            user.id === identity ||
+            user.userId === identity ||
+            (user.email && user.email.toLowerCase() === identity.toLowerCase()) ||
+            user.mobile === identity;
+
+        if (!isMatch) {
+            throw AppError.unprocessable('User ID / Mobile does not match logged in user');
+        }
     }
 
     if (!user.mpin) {

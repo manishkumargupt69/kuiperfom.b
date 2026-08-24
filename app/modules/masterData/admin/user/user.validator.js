@@ -91,13 +91,21 @@ function validateResetMpinPayload(body) {
 
 function validateSetMpinPayload(body) {
     ensureObject(body, "request body");
-    ensureNonEmptyString(body.mobile, "mobile");
+    const identity = body.userId || body.mobile;
+    if (identity !== undefined && identity !== null) {
+        if (typeof identity !== "string" || !identity.trim()) {
+            throw AppError.badRequest("userId or mobile must be a non-empty string");
+        }
+    }
     ensureNonEmptyString(body.mpin, "mpin");
 }
 
 function validateForgotMpinPayload(body) {
     ensureObject(body, "request body");
-    ensureNonEmptyString(body.mobile, "mobile");
+    const identity = body.userId || body.mobile;
+    if (typeof identity !== "string" || !identity.trim()) {
+        throw AppError.badRequest("userId or mobile is required");
+    }
     ensureNonEmptyString(body.password, "password");
     ensureNonEmptyString(body.newMpin, "newMpin");
 }
