@@ -20,6 +20,11 @@ const resolveBasePath = (req) => {
         return normalizeBasePath(configuredBasePath);
     }
 
+    const reqUrl = req?.originalUrl || req?.baseUrl || req?.url || '';
+    if (reqUrl.includes('/fom-api')) {
+        return '/fom-api';
+    }
+
     const env = process.env.NODE_ENV;
     if (env === 'local' || !env) {
         return '';
@@ -60,24 +65,29 @@ const getServerUrl = (req) => {
     return `http://localhost:5017`;
 };
 
-const buildSwaggerOptions = (req) => ({
-    definition: {
-        openapi: '3.0.0',
-        info: {
-            title: 'FOM-B API',
-            version: '1.0.0',
-            description: 'API documentation for FOM Backend',
-        },
-        servers: [
-            {
-                url: '/',
-                description: 'Relative Path (Current Origin & Protocol)',
+const buildSwaggerOptions = (req) => {
+    const basePath = resolveBasePath(req);
+    const relativeServerUrl = basePath || '/';
+    const serverUrl = getServerUrl(req);
+
+    return {
+        definition: {
+            openapi: '3.0.0',
+            info: {
+                title: 'FOM-B API',
+                version: '1.0.0',
+                description: 'API documentation for FOM Backend',
             },
-            {
-                url: getServerUrl(req),
-                description: 'Absolute Host URL',
-            },
-        ],
+            servers: [
+                {
+                    url: relativeServerUrl,
+                    description: 'Relative Path (Current Origin & Base Path)',
+                },
+                {
+                    url: serverUrl,
+                    description: 'Absolute Environment URL',
+                },
+            ],
         components: {
             securitySchemes: {
                 TokenAuth: {
@@ -114,7 +124,8 @@ const buildSwaggerOptions = (req) => ({
         ],
     },
     apis: ['./app/**/*.js'],
-});
+    };
+};
 
 const swaggerUiOptions = {
     swaggerOptions: {
