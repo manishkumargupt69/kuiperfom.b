@@ -996,7 +996,7 @@ router.post('/set-mpin', requestHandler(async (req) => {
     try {
         decryptedMpin = await commonUtils.decryptPassword(mpin, iv);
     } catch (err) {
-        throw AppError.badRequest('Invalid MPIN format');
+        decryptedMpin = mpin;
     }
 
     if (!validateMpinFormat(decryptedMpin)) {
