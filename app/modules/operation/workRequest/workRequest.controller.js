@@ -359,6 +359,9 @@ const {
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     parameters:
  *       - name: id
  *         in: path

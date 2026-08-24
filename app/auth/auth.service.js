@@ -1053,9 +1053,7 @@ service.validate = async (req, res, next) => {
         const decoded = jwt.verify(authorization, config.jwtSecret);
         const decodedUserId = decoded?.tokenData?.id;
         const tokenUser = decoded?.tokenData;
-        const isSuperAdminToken = tokenUser?.isSuperAdmin || tokenUser?.role === 'SUPERADMIN' || tokenUser?.role === 'Super Admin' || tokenUser?.role === 'SUPER_ADMIN';
-
-        const effectiveRoleId = roleHeader || tokenUser?.defaultRoleId || tokenUser?.roleId || null;
+        const effectiveRoleId = roleHeader || tokenUser?.defaultRoleId || tokenUser?.roleId || tokenUser?.role || null;
 
         if (!roleHeader && !effectiveRoleId && !isSuperAdminToken) {
             return sendErrorResponse(req, res, AppError.badRequest('role header is required'));
