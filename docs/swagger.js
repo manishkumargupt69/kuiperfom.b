@@ -30,6 +30,17 @@ const resolveBasePath = (req) => {
 
 const getServerUrl = (req) => {
     if (req) {
+        const referer = req.headers?.referer || req.headers?.origin;
+        if (referer) {
+            try {
+                const parsedUrl = new URL(referer);
+                const basePath = resolveBasePath(req);
+                return `${parsedUrl.origin}${basePath}`;
+            } catch (e) {
+                // Ignore parse errors
+            }
+        }
+
         let forwardedProto = req.headers?.['x-forwarded-proto'];
         if (forwardedProto && typeof forwardedProto === 'string') {
             forwardedProto = forwardedProto.split(',')[0].trim();
@@ -59,12 +70,12 @@ const buildSwaggerOptions = (req) => ({
         },
         servers: [
             {
-                url: getServerUrl(req),
-                description: 'Current Environment',
+                url: '/',
+                description: 'Relative Path (Current Origin & Protocol)',
             },
             {
-                url: '/',
-                description: 'Relative Server Path',
+                url: getServerUrl(req),
+                description: 'Absolute Host URL',
             },
         ],
         components: {
