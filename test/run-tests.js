@@ -50,23 +50,23 @@ runTest('MPIN format validation and secret comparison', async () => {
 });
 
 // Test 3: Module Exports Check
-runTest('Auth, User, Work Request, Incident & Incident Master Group modules load without syntax errors', () => {
+runTest('Auth, User, Work Request, Incident & Incident Master Type modules load without syntax errors', () => {
     const authController = require('../app/auth/auth.controller');
     const userController = require('../app/modules/masterData/admin/user/user.controller');
     const workRequestController = require('../app/modules/operation/workRequest/workRequest.controller');
     const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
     const incidentController = require('../app/modules/operation/incident/incident.controller');
     const incidentService = require('../app/modules/operation/incident/incident.service');
-    const incidentGroupController = require('../app/modules/masterData/fleet/incidentGroup/incidentGroup.controller');
-    const incidentSubGroupController = require('../app/modules/masterData/fleet/incidentSubGroup/incidentSubGroup.controller');
+    const incidentTypeController = require('../app/modules/masterData/fleet/incidentType/incidentType.controller');
+    const incidentSubTypeController = require('../app/modules/masterData/fleet/incidentSubType/incidentSubType.controller');
     assert.ok(authController, 'authController should be loaded');
     assert.ok(userController, 'userController should be loaded');
     assert.ok(workRequestController, 'workRequestController should be loaded');
     assert.ok(workRequestService, 'workRequestService should be loaded');
     assert.ok(incidentController, 'incidentController should be loaded');
     assert.ok(incidentService, 'incidentService should be loaded');
-    assert.ok(incidentGroupController, 'incidentGroupController should be loaded');
-    assert.ok(incidentSubGroupController, 'incidentSubGroupController should be loaded');
+    assert.ok(incidentTypeController, 'incidentTypeController should be loaded');
+    assert.ok(incidentSubTypeController, 'incidentSubTypeController should be loaded');
 });
 
 console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);

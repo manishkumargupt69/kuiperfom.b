@@ -6,17 +6,17 @@ const AppError = require('../../../shared/errors/AppError');
  */
 function formatIncident(inc) {
     if (!inc) return null;
-    const groupName = inc.incidentType?.itemIncidentGroupName || inc.incidentType?.description || null;
-    const subGroupName = inc.incidentSubType?.itemIncidentSubGroupName || inc.incidentSubType?.description || null;
+    const incidentTypeName = inc.incidentType?.incidentTypeName || inc.incidentType?.description || null;
+    const incidentSubTypeName = inc.incidentSubType?.incidentSubTypeName || inc.incidentSubType?.description || null;
     const displayIncidentName = inc.displayIncident || inc.title || null;
 
     return {
         id: inc.id,
         incidentNumber: inc.incidentNumber,
         incidentTypeId: inc.incidentTypeId,
-        incidentTypeName: groupName,
+        incidentTypeName: incidentTypeName,
         incidentSubTypeId: inc.incidentSubTypeId,
-        incidentSubTypeName: subGroupName,
+        incidentSubTypeName: incidentSubTypeName,
         displayIncident: displayIncidentName,
         title: displayIncidentName,
         description: inc.description,
