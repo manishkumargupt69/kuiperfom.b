@@ -6,12 +6,19 @@ const AppError = require('../../../shared/errors/AppError');
  */
 function formatIncident(inc) {
     if (!inc) return null;
+    const groupName = inc.incidentType?.itemIncidentGroupName || inc.incidentType?.description || null;
+    const subGroupName = inc.incidentSubType?.itemIncidentSubGroupName || inc.incidentSubType?.description || null;
+    const displayIncidentName = inc.displayIncident || inc.title || null;
+
     return {
         id: inc.id,
         incidentNumber: inc.incidentNumber,
         incidentTypeId: inc.incidentTypeId,
+        incidentTypeName: groupName,
         incidentSubTypeId: inc.incidentSubTypeId,
-        title: inc.title,
+        incidentSubTypeName: subGroupName,
+        displayIncident: displayIncidentName,
+        title: displayIncidentName,
         description: inc.description,
         status: inc.status,
         reportedById: inc.reportedById,
@@ -65,6 +72,7 @@ async function createIncident(payload) {
     const {
         incidentTypeId,
         incidentSubTypeId,
+        displayIncident,
         title,
         description,
         reportedById,
@@ -76,8 +84,9 @@ async function createIncident(payload) {
         clientId,
     } = payload;
 
-    if (!title) {
-        throw AppError.badRequest('title is required');
+    const incidentTitle = displayIncident || title;
+    if (!incidentTitle) {
+        throw AppError.badRequest('displayIncident or title is required');
     }
 
     const incidentNumber = await generateIncidentNumber();
@@ -87,7 +96,8 @@ async function createIncident(payload) {
             incidentNumber,
             incidentTypeId: incidentTypeId || null,
             incidentSubTypeId: incidentSubTypeId || null,
-            title,
+            displayIncident: incidentTitle,
+            title: incidentTitle,
             description: description || null,
             status: 'PENDING',
             reportedById: reportedById || null,
@@ -108,6 +118,8 @@ async function createIncident(payload) {
             },
         },
         include: {
+            incidentType: true,
+            incidentSubType: true,
             reportedBy: {
                 select: { id: true, name: true, email: true, mobile: true },
             },
@@ -136,6 +148,7 @@ async function updateIncident(id, payload) {
     }
 
     const {
+        displayIncident,
         title,
         description,
         incidentTypeId,
@@ -148,7 +161,11 @@ async function updateIncident(id, payload) {
     } = payload;
 
     const updateData = {};
-    if (title !== undefined) updateData.title = title;
+    if (displayIncident !== undefined || title !== undefined) {
+        const val = displayIncident || title;
+        updateData.displayIncident = val;
+        updateData.title = val;
+    }
     if (description !== undefined) updateData.description = description;
     if (incidentTypeId !== undefined) updateData.incidentTypeId = incidentTypeId;
     if (incidentSubTypeId !== undefined) updateData.incidentSubTypeId = incidentSubTypeId;
@@ -282,6 +299,8 @@ async function getIncidents(query = {}) {
         prisma.oPS_Incident.findMany({
             where,
             include: {
+                incidentType: true,
+                incidentSubType: true,
                 reportedBy: {
                     select: { id: true, name: true, email: true, mobile: true },
                 },
@@ -315,6 +334,8 @@ async function getIncidentById(id) {
     const incident = await prisma.oPS_Incident.findUnique({
         where: { id },
         include: {
+            incidentType: true,
+            incidentSubType: true,
             reportedBy: {
                 select: { id: true, name: true, email: true, mobile: true },
             },

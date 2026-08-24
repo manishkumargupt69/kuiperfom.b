@@ -28,6 +28,9 @@ const {
  *           type: string
  *         incidentSubTypeId:
  *           type: string
+ *         displayIncident:
+ *           type: string
+ *           description: Manual incident name entered by user
  *         title:
  *           type: string
  *         description:
@@ -50,24 +53,27 @@ const {
  *       example:
  *         id: "inc-uuid-123"
  *         incidentNumber: "INC-20260824-0001"
- *         title: "Water leakage in basement"
+ *         incidentTypeId: "group-uuid-1"
+ *         incidentSubTypeId: "subgroup-uuid-2"
+ *         displayIncident: "Water leakage near DB box 3"
  *         status: "PENDING"
  *         remarks: "Initial incident report"
  *
  *     IncidentCreate:
  *       type: object
- *       required:
- *         - title
  *       properties:
  *         incidentTypeId:
  *           type: string
- *           description: ID of selected Incident Type
+ *           description: ID of selected Incident Group / Type master
  *         incidentSubTypeId:
  *           type: string
- *           description: ID of selected Incident Sub Type
+ *           description: ID of selected Incident Sub Group / Sub Type master
+ *         displayIncident:
+ *           type: string
+ *           description: Manual incident name typed by user
  *         title:
  *           type: string
- *           description: Title or summary of Incident
+ *           description: Title or display name of Incident
  *         description:
  *           type: string
  *           description: Detailed description of Incident
@@ -78,9 +84,9 @@ const {
  *           type: string
  *           description: Remarks
  *       example:
- *         incidentTypeId: "type-uuid-1"
- *         incidentSubTypeId: "subtype-uuid-2"
- *         title: "Water leakage in basement"
+ *         incidentTypeId: "group-uuid-1"
+ *         incidentSubTypeId: "subgroup-uuid-2"
+ *         displayIncident: "Water leakage near DB box 3"
  *         description: "Pipe burst near main valve"
  *         assignedToId: "user-uuid-101"
  *         remarks: "Urgent repair needed"
@@ -88,6 +94,8 @@ const {
  *     IncidentUpdate:
  *       type: object
  *       properties:
+ *         displayIncident:
+ *           type: string
  *         title:
  *           type: string
  *         description:
