@@ -38,11 +38,15 @@ runTest('Swagger configuration builds valid OpenAPI 3.0 document', () => {
 });
 
 // Test 2: Auth Security MPIN Format Validation
-runTest('MPIN format validation requires 4 to 6 digits', () => {
+runTest('MPIN format validation and secret comparison', async () => {
     assert.strictEqual(authSecurity.validateMpinFormat('1234'), true, '4-digit MPIN should be valid');
     assert.strictEqual(authSecurity.validateMpinFormat('123456'), true, '6-digit MPIN should be valid');
     assert.strictEqual(authSecurity.validateMpinFormat('123'), false, '3-digit MPIN should be invalid');
     assert.strictEqual(authSecurity.validateMpinFormat('abcd'), false, 'Non-numeric MPIN should be invalid');
+
+    const hashed = await authSecurity.hashSecret('1234');
+    const isMatch = await authSecurity.compareSecret('1234', hashed);
+    assert.strictEqual(isMatch, true, 'Plain MPIN 1234 should match bcrypt hash');
 });
 
 // Test 3: Module Exports Check

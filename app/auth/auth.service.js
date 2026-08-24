@@ -616,7 +616,13 @@ service.login = async (body, cookies, headers, clientIp) => {
         authenticationType = 'PASSWORD';
     } else if (mpin) {
         if (!user.mpin) throw authError(getLabel(activeLang, Label.INVALID_USER), HTTP_STATUS.NOT_FOUND);
-        const isMpinMatch = await compareSecret(mpin, user.mpin);
+        let decryptedMpin;
+        try {
+            decryptedMpin = await commonUtils.decryptPassword(mpin, iv);
+        } catch (err) {
+            decryptedMpin = mpin;
+        }
+        const isMpinMatch = (decryptedMpin && await compareSecret(decryptedMpin, user.mpin)) || await compareSecret(mpin, user.mpin);
         if (!isMpinMatch) {
             await prisma.MST_ADM_User.update({
                 where: { id: user.id },

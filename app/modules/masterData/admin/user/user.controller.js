@@ -1037,10 +1037,10 @@ const changeMpinHandler = requestHandler(async (req) => {
     try {
         decryptedOldMpin = await commonUtils.decryptPassword(oldMpin, oldMpinIv || iv);
     } catch (err) {
-        throw AppError.badRequest('Invalid old MPIN format');
+        decryptedOldMpin = oldMpin;
     }
 
-    const isOldMpinMatch = await compareSecret(decryptedOldMpin, user.mpin);
+    const isOldMpinMatch = (decryptedOldMpin && await compareSecret(decryptedOldMpin, user.mpin)) || await compareSecret(oldMpin, user.mpin);
     if (!isOldMpinMatch) {
         throw AppError.unprocessable('Old MPIN is incorrect');
     }
@@ -1049,7 +1049,7 @@ const changeMpinHandler = requestHandler(async (req) => {
     try {
         decryptedNewMpin = await commonUtils.decryptPassword(newMpin, newMpinIv || iv);
     } catch (err) {
-        throw AppError.badRequest('Invalid new MPIN format');
+        decryptedNewMpin = newMpin;
     }
 
     if (!validateMpinFormat(decryptedNewMpin)) {
