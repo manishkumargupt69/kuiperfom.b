@@ -13,6 +13,7 @@ const logger = require('../../../../shared/logging/winstonLogger')('[UserControl
 const {
     validateAddUserPayload,
     validateSetMpinPayload,
+    validateForgotMpinPayload,
     validateUpdateUserPayload,
     validateResetPasswordPayload,
     validateResetMpinPayload,
@@ -623,6 +624,43 @@ const {
  *         422:
  *           description: Validation or business-rule failure
  *
+ *   /user/forgot-mpin:
+ *     post:
+ *       summary: Reset forgotten MPIN using user password credentials
+ *       tags: [User]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required:
+ *                 - mobile
+ *                 - password
+ *                 - newMpin
+ *               properties:
+ *                 mobile:
+ *                   type: string
+ *                   example: "9876543210"
+ *                 password:
+ *                   type: string
+ *                   description: User password (encrypted or plain)
+ *                   example: "Password@123"
+ *                 newMpin:
+ *                   type: string
+ *                   description: New MPIN (4-6 digits)
+ *                   example: "1234"
+ *                 iv:
+ *                   type: string
+ *                   description: Optional encryption IV
+ *       responses:
+ *         200:
+ *           description: MPIN reset successfully
+ *         401:
+ *           description: Unauthorized / Invalid credentials
+ *         422:
+ *           description: Validation failure
+ *
  *   /user/change-password:
  *     post:
  *       summary: Change the logged-in user's password
@@ -670,6 +708,56 @@ const {
  *           description: Validation or business-rule failure
  */
 
+
+router.post('/forgot-mpin', requestHandler(async (req) => {
+    const { mobile, password, newMpin, iv } = req.body;
+    validateForgotMpinPayload(req.body);
+
+    const user = await prisma.MST_ADM_User.findFirst({
+        where: { mobile, isActive: true },
+        select: { id: true, mobile: true, pwdHash: true }
+    });
+
+    if (!user) {
+        throw AppError.notFound('User not found');
+    }
+
+    let decryptedPassword;
+    try {
+        decryptedPassword = await commonUtils.decryptPassword(password, iv);
+    } catch (err) {
+        decryptedPassword = password;
+    }
+
+    const isPasswordMatch = (decryptedPassword && await bcrypt.compare(decryptedPassword, user.pwdHash)) || await bcrypt.compare(password, user.pwdHash);
+    if (!isPasswordMatch) {
+        throw AppError.unprocessable('Invalid user credentials');
+    }
+
+    let decryptedNewMpin;
+    try {
+        decryptedNewMpin = await commonUtils.decryptPassword(newMpin, iv);
+    } catch (err) {
+        throw AppError.badRequest('Invalid new MPIN format');
+    }
+
+    if (!validateMpinFormat(decryptedNewMpin)) {
+        throw AppError.badRequest('MPIN must be 4-6 digits');
+    }
+
+    await prisma.MST_ADM_User.update({
+        where: { id: user.id },
+        data: {
+            mpin: await hashSecret(decryptedNewMpin)
+        }
+    });
+
+    await authService.logoutAllSessions(user.id);
+
+    return {
+        message: 'MPIN reset successfully'
+    };
+}));
 
 router.all('*',authService.validate);
 

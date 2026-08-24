@@ -16,18 +16,26 @@ const authService = require('./auth.service');
  *       type: object
  *       required:
  *         - userId
- *         - password
  *       properties:
  *         userId:
  *           type: string
+ *           description: User ID, email, or mobile number
  *           example: superadmin@gmail.com
  *         password:
  *           type: string
- *           description: Encrypted password. Preferred format is "<ivBase64>:<cipherBase64>". Legacy separate `iv` is still supported.
+ *           description: Encrypted password for password login. Preferred format is "<ivBase64>:<cipherBase64>". Legacy separate `iv` is supported.
  *           example: "K4RQbNMIV6GTWGZjbHvD+A==:m1K2H5m6X5w0lK3iYhQ6rw=="
+ *         mpin:
+ *           type: string
+ *           description: MPIN for MPIN login (4-6 digits or encrypted MPIN). Provide either password or mpin or loginOtp.
+ *           example: "1234"
+ *         loginOtp:
+ *           type: string
+ *           description: OTP for OTP-based login.
+ *           example: "123456"
  *         iv:
  *           type: string
- *           description: Optional legacy IV. Not required when password already contains IV inline.
+ *           description: Optional legacy IV when not passed inline with password/mpin.
  *     UserData:
  *       type: object
  *       properties:
@@ -124,7 +132,7 @@ const authService = require('./auth.service');
  * @swagger
  * /auth/login:
  *   post:
- *     summary: Login to the system
+ *     summary: Single unified login endpoint (supports Password, MPIN, or OTP authentication)
  *     tags: [Auth]
  *     requestBody:
  *       required: true

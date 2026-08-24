@@ -82,6 +82,7 @@ function validateUpdateUserPayload(body) {
     validateVendorTeamUser(body, { partial: true });
 }
 
+
 function validateResetMpinPayload(body) {
     ensureObject(body, "request body");
     ensureNonEmptyString(body.oldMpin, "oldMpin");
@@ -92,6 +93,13 @@ function validateSetMpinPayload(body) {
     ensureObject(body, "request body");
     ensureNonEmptyString(body.mobile, "mobile");
     ensureNonEmptyString(body.mpin, "mpin");
+}
+
+function validateForgotMpinPayload(body) {
+    ensureObject(body, "request body");
+    ensureNonEmptyString(body.mobile, "mobile");
+    ensureNonEmptyString(body.password, "password");
+    ensureNonEmptyString(body.newMpin, "newMpin");
 }
 
 function validateResetPasswordPayload(body) {
@@ -119,6 +127,7 @@ function validateUserActiveStatusPayload(body) {
 module.exports = {
     validateAddUserPayload,
     validateSetMpinPayload,
+    validateForgotMpinPayload,
     validateUpdateUserPayload,
     validateResetPasswordPayload,
     validateResetMpinPayload,

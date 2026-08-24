@@ -1,0 +1,51 @@
+const assert = require('assert');
+const { getSwaggerDocs } = require('../docs/swagger');
+const authSecurity = require('../app/shared/auth/authSecurity');
+
+console.log('🧪 Running FOM-B Auth & Swagger Tests...\n');
+
+let passedTests = 0;
+let totalTests = 0;
+
+function runTest(description, testFn) {
+    totalTests++;
+    try {
+        testFn();
+        console.log(`  ✅ PASSED: ${description}`);
+        passedTests++;
+    } catch (err) {
+        console.error(`  ❌ FAILED: ${description}`);
+        console.error(err);
+        process.exitCode = 1;
+    }
+}
+
+// Test 1: Swagger Docs Generation
+runTest('Swagger configuration builds valid OpenAPI 3.0 document', () => {
+    const mockReq = { headers: {}, get: () => 'localhost:5017', protocol: 'http' };
+    const docs = getSwaggerDocs(mockReq);
+    assert.strictEqual(docs.openapi, '3.0.0', 'OpenAPI version should be 3.0.0');
+    assert.ok(docs.info.title, 'Swagger title should exist');
+    assert.ok(docs.paths, 'Swagger paths object should exist');
+});
+
+// Test 2: Auth Security MPIN Format Validation
+runTest('MPIN format validation requires 4 to 6 digits', () => {
+    assert.strictEqual(authSecurity.validateMpinFormat('1234'), true, '4-digit MPIN should be valid');
+    assert.strictEqual(authSecurity.validateMpinFormat('123456'), true, '6-digit MPIN should be valid');
+    assert.strictEqual(authSecurity.validateMpinFormat('123'), false, '3-digit MPIN should be invalid');
+    assert.strictEqual(authSecurity.validateMpinFormat('abcd'), false, 'Non-numeric MPIN should be invalid');
+});
+
+// Test 3: Module Exports Check
+runTest('Auth & User modules load without syntax errors', () => {
+    const authController = require('../app/auth/auth.controller');
+    const userController = require('../app/modules/masterData/admin/user/user.controller');
+    assert.ok(authController, 'authController should be loaded');
+    assert.ok(userController, 'userController should be loaded');
+});
+
+console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);
+if (passedTests !== totalTests) {
+    process.exit(1);
+}
