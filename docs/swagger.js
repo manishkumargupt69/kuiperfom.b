@@ -40,7 +40,7 @@ const resolveBasePath = (req) => {
         return '';
     }
 
-    return '';
+    return '/fom-api';
 };
 
 const getServerUrl = (req) => {
