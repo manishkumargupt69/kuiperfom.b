@@ -22,11 +22,14 @@ function runTest(description, testFn) {
 
 // Test 1: Swagger Docs Generation
 runTest('Swagger configuration builds valid OpenAPI 3.0 document', () => {
-    const mockReq = { headers: {}, get: () => 'localhost:5017', protocol: 'http' };
+    const mockReq = { headers: { referer: 'about:blank' }, get: () => 'localhost:5017', protocol: 'http' };
     const docs = getSwaggerDocs(mockReq);
     assert.strictEqual(docs.openapi, '3.0.0', 'OpenAPI version should be 3.0.0');
     assert.ok(docs.info.title, 'Swagger title should exist');
     assert.ok(docs.paths, 'Swagger paths object should exist');
+    docs.servers.forEach(server => {
+        assert.ok(server.url.startsWith('/') || server.url.startsWith('http://') || server.url.startsWith('https://'), `Server URL must use valid http/https scheme or relative path: ${server.url}`);
+    });
 });
 
 // Test 2: Auth Security MPIN Format Validation

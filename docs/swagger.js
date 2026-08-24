@@ -39,8 +39,10 @@ const getServerUrl = (req) => {
         if (referer) {
             try {
                 const parsedUrl = new URL(referer);
-                const basePath = resolveBasePath(req);
-                return `${parsedUrl.origin}${basePath}`;
+                if (['http:', 'https:'].includes(parsedUrl.protocol) && parsedUrl.origin !== 'null') {
+                    const basePath = resolveBasePath(req);
+                    return `${parsedUrl.origin}${basePath}`;
+                }
             } catch (e) {
                 // Ignore parse errors
             }

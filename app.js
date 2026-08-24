@@ -55,8 +55,7 @@ app.use(express.urlencoded({ limit: '1mb', extended: false }));
 app.use(cors({
     origin: true,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'company', 'role', 'branch', 'timezone', 'x-timezone', 'Accept', 'Origin', 'X-Requested-With']
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']
 }));
 app.options('*', cors());
 app.use(cookieParse());
