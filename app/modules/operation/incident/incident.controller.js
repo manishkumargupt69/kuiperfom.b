@@ -1,14 +1,59 @@
 const router = require('express').Router();
-const { requestHandler, ok, created } = require('../../../shared/http/reqHandler');
+const { requestHandler } = require('../../../shared/http/reqHandler');
 const incidentService = require('./incident.service');
 const authService = require('../../../auth/auth.service');
 const { uploadTicketAttachment } = require('../../../shared/files/multerUploader');
 const GCSUploader = require('../../../shared/files/GCSUploader');
 
+const {
+    fetchAllData,
+    fetchById,
+    softDeleteData,
+} = require('../../../shared/helpers/masterCreator')({ table: 'OPS_Incident' });
+
 /**
  * @swagger
  * components:
  *   schemas:
+ *     Incident:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           format: uuid
+ *         incidentNumber:
+ *           type: string
+ *           example: "INC-20260824-0001"
+ *         incidentTypeId:
+ *           type: string
+ *         incidentSubTypeId:
+ *           type: string
+ *         title:
+ *           type: string
+ *         description:
+ *           type: string
+ *         status:
+ *           type: string
+ *           example: "PENDING"
+ *         reportedById:
+ *           type: string
+ *         assignedToId:
+ *           type: string
+ *         remarks:
+ *           type: string
+ *         mediaUrls:
+ *           type: array
+ *           items:
+ *             type: string
+ *         voiceNoteUrl:
+ *           type: string
+ *       example:
+ *         id: "inc-uuid-123"
+ *         incidentNumber: "INC-20260824-0001"
+ *         title: "Water leakage in basement"
+ *         status: "PENDING"
+ *         remarks: "Initial incident report"
+ *
  *     IncidentCreate:
  *       type: object
  *       required:
@@ -22,7 +67,7 @@ const GCSUploader = require('../../../shared/files/GCSUploader');
  *           description: ID of selected Incident Sub Type
  *         title:
  *           type: string
- *           description: Title or main display of Incident
+ *           description: Title or summary of Incident
  *         description:
  *           type: string
  *           description: Detailed description of Incident
@@ -31,15 +76,14 @@ const GCSUploader = require('../../../shared/files/GCSUploader');
  *           description: User ID to assign incident to
  *         remarks:
  *           type: string
- *           description: Optional remarks
- *         mediaUrls:
- *           type: array
- *           items:
- *             type: string
- *           description: Array of photo/video URLs
- *         voiceNoteUrl:
- *           type: string
- *           description: Voice note audio file URL
+ *           description: Remarks
+ *       example:
+ *         incidentTypeId: "type-uuid-1"
+ *         incidentSubTypeId: "subtype-uuid-2"
+ *         title: "Water leakage in basement"
+ *         description: "Pipe burst near main valve"
+ *         assignedToId: "user-uuid-101"
+ *         remarks: "Urgent repair needed"
  *
  *     IncidentUpdate:
  *       type: object
@@ -56,152 +100,23 @@ const GCSUploader = require('../../../shared/files/GCSUploader');
  *           type: string
  *         remarks:
  *           type: string
- *         mediaUrls:
- *           type: array
- *           items:
- *             type: string
- *         voiceNoteUrl:
- *           type: string
- *
- *     IncidentStatusUpdate:
- *       type: object
- *       required:
- *         - status
- *       properties:
- *         status:
- *           type: string
- *           enum: [PENDING, STARTED, RESOLVED, HOLD, CANCELLED]
- *           description: New status of incident
- *         remarks:
- *           type: string
- *           description: Remarks or incident update details
- *         mediaUrls:
- *           type: array
- *           items:
- *             type: string
- *           description: Uploaded photo or video URLs
- *         voiceNoteUrl:
- *           type: string
- *           description: Voice note audio URL
- *
- *     Incident:
- *       type: object
- *       properties:
- *         id:
- *           type: string
- *         incidentNumber:
- *           type: string
- *           example: INC-20260821-0001
- *         incidentTypeId:
- *           type: string
- *         incidentSubTypeId:
- *           type: string
- *         title:
- *           type: string
- *         description:
- *           type: string
- *         status:
- *           type: string
- *           example: PENDING
- *         reportedById:
- *           type: string
- *         assignedToId:
- *           type: string
- *         remarks:
- *           type: string
- *         mediaUrls:
- *           type: array
- *           items:
- *             type: string
- *         voiceNoteUrl:
- *           type: string
- *         createdAt:
- *           type: string
- *           format: date-time
- *         updatedAt:
- *           type: string
- *           format: date-time
+ *       example:
+ *         title: "Updated: Water leakage in basement"
+ *         remarks: "Assigned technician to inspect"
  */
 
 /**
  * @swagger
  * tags:
- *   name: Incident
- *   description: 3.7 & 4.3 Incident Management and Report Incident APIs
+ *   - name: Incident
+ *     description: 3.7 & 4.3 Incident Management APIs
  */
-
-router.all('*', authService.validate);
-
-const handleCreateIncident = async (req) => {
-    const payload = {
-        ...req.body,
-        reportedById: req.user?.id,
-        companyId: req.headers['company'] || req.user?.companyId,
-        clientId: req.user?.clientId,
-    };
-    const data = await incidentService.createIncident(payload);
-    return created(data, 'Incident reported successfully');
-};
-
-const handleGetIncidents = async (req) => {
-    const query = {
-        ...req.query,
-        ...(req.body || {}),
-    };
-    const data = await incidentService.getIncidents(query);
-    return ok(data, 'Incidents retrieved successfully');
-};
-
-const handleGetIncidentById = async (req) => {
-    const data = await incidentService.getIncidentById(req.params.id);
-    return ok(data, 'Incident details retrieved successfully');
-};
-
-const handleUpdateIncident = async (req) => {
-    const payload = {
-        ...req.body,
-        actionById: req.user?.id,
-    };
-    const data = await incidentService.updateIncident(req.params.id, payload);
-    return ok(data, 'Incident updated successfully');
-};
-
-const handleUpdateStatus = async (req) => {
-    const payload = {
-        ...req.body,
-        actionById: req.user?.id,
-    };
-    const data = await incidentService.updateIncidentStatus(req.params.id, payload);
-    return ok(data, 'Incident status updated successfully');
-};
-
-const handleAddPhotoVideo = async (req) => {
-    let mediaUrls = Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls : (req.body?.mediaUrls ? [req.body.mediaUrls] : []);
-    const files = req.files || (req.file ? [req.file] : []);
-    if (files.length > 0) {
-        const uploaded = await GCSUploader.uploadMultipleToGCS(files.map((f) => f.path), 'incident');
-        const uploadedUrls = uploaded.map((u) => u.publicUrl);
-        mediaUrls = [...mediaUrls, ...uploadedUrls];
-    }
-    const payload = {
-        ...req.body,
-        mediaUrls,
-        actionById: req.user?.id,
-    };
-    const data = await incidentService.addPhotoVideo(req.params.id, payload);
-    return ok(data, 'Photo/Video attached to incident successfully');
-};
-
-const handleGetHistory = async (req) => {
-    const data = await incidentService.getIncidentHistory(req.params.id);
-    return ok(data, 'Incident history retrieved successfully');
-};
 
 /**
  * @swagger
- * /incident:
+ * /incident/search-incident:
  *   post:
- *     summary: 3.7 & 4.3 Create / Report Incident
+ *     summary: Search incidents (Fetch All Data)
  *     tags: [Incident]
  *     security:
  *       - TokenAuth: []
@@ -213,75 +128,35 @@ const handleGetHistory = async (req) => {
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/IncidentCreate'
+ *             type: object
+ *             properties:
+ *               page:
+ *                 type: integer
+ *                 example: 1
+ *               limit:
+ *                 type: integer
+ *                 example: 50
+ *               search:
+ *                 type: object
+ *                 example:
+ *                   title: "leakage"
+ *               filters:
+ *                 type: object
+ *                 example:
+ *                   status: "PENDING"
  *     responses:
- *       201:
- *         description: Incident reported successfully
+ *       200:
+ *         description: List of incidents
  *
- *   get:
- *     summary: 4.3 View and Report Incident List (Search & Sort)
+ * /incident/details-incident/{id}:
+ *   post:
+ *     summary: Get incident by ID (Fetch By ID)
  *     tags: [Incident]
  *     security:
  *       - TokenAuth: []
  *       - CompanyHeader: []
  *       - RoleHeader: []
  *       - BranchHeader: []
- *     parameters:
- *       - name: reportedById
- *         in: query
- *         schema:
- *           type: string
- *         description: Filter incidents reported by user
- *       - name: assignedToId
- *         in: query
- *         schema:
- *           type: string
- *         description: Filter incidents assigned to user
- *       - name: status
- *         in: query
- *         schema:
- *           type: string
- *           enum: [PENDING, STARTED, RESOLVED, HOLD, CANCELLED]
- *       - name: incidentTypeId
- *         in: query
- *         schema:
- *           type: string
- *       - name: incidentSubTypeId
- *         in: query
- *         schema:
- *           type: string
- *       - name: search
- *         in: query
- *         schema:
- *           type: string
- *       - name: page
- *         in: query
- *         schema:
- *           type: integer
- *           default: 1
- *       - name: limit
- *         in: query
- *         schema:
- *           type: integer
- *           default: 50
- *     responses:
- *       200:
- *         description: Incidents retrieved successfully
- */
-router.post('/', requestHandler(handleCreateIncident));
-router.post('/add-incident', requestHandler(handleCreateIncident));
-
-router.get('/', requestHandler(handleGetIncidents));
-router.post('/search-incident', requestHandler(handleGetIncidents));
-
-/**
- * @swagger
- * /incident/{id}:
- *   get:
- *     summary: View Incident Details
- *     tags: [Incident]
- *     security:
- *       - TokenAuth: []
  *     parameters:
  *       - name: id
  *         in: path
@@ -292,11 +167,56 @@ router.post('/search-incident', requestHandler(handleGetIncidents));
  *       200:
  *         description: Incident details
  *
- *   put:
- *     summary: Edit Incident
+ * /incident/add-incident:
+ *   post:
+ *     summary: 3.7 Create / Report Incident (Supports Photo, Video, Voice Note Upload)
  *     tags: [Incident]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
+ *     requestBody:
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               incidentTypeId:
+ *                 type: string
+ *               incidentSubTypeId:
+ *                 type: string
+ *               title:
+ *                 type: string
+ *                 example: "Water leakage in basement"
+ *               description:
+ *                 type: string
+ *               assignedToId:
+ *                 type: string
+ *               remarks:
+ *                 type: string
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *                 description: Upload photo, video, or voice note audio file(s)
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/IncidentCreate'
+ *     responses:
+ *       201:
+ *         description: Incident created successfully
+ *
+ * /incident/update-incident/{id}:
+ *   put:
+ *     summary: Edit Incident by ID (Supports Photo, Video, Voice Note Upload)
+ *     tags: [Incident]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     parameters:
  *       - name: id
  *         in: path
@@ -304,56 +224,63 @@ router.post('/search-incident', requestHandler(handleGetIncidents));
  *         schema:
  *           type: string
  *     requestBody:
- *       required: true
  *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               title:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               incidentTypeId:
+ *                 type: string
+ *               incidentSubTypeId:
+ *                 type: string
+ *               assignedToId:
+ *                 type: string
+ *               remarks:
+ *                 type: string
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
  *         application/json:
  *           schema:
  *             $ref: '#/components/schemas/IncidentUpdate'
  *     responses:
  *       200:
  *         description: Incident updated successfully
- */
-router.get('/:id', requestHandler(handleGetIncidentById));
-router.get('/details-incident/:id', requestHandler(handleGetIncidentById));
-
-router.put('/:id', requestHandler(handleUpdateIncident));
-router.put('/update-incident/:id', requestHandler(handleUpdateIncident));
-
-/**
- * @swagger
- * /incident/{id}/status:
- *   patch:
- *     summary: 4.3 Update Incident Status / Action Buttons (Started, Resolved, Hold, Photo/Video, Voice Note)
+ *
+ * /incident/delete-incident/{id}:
+ *   delete:
+ *     summary: Soft delete incident by ID
  *     tags: [Incident]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     parameters:
  *       - name: id
  *         in: path
- *         required: true
+ *         required: false
  *         schema:
  *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/IncidentStatusUpdate'
  *     responses:
  *       200:
- *         description: Incident status updated successfully
- */
-router.patch('/:id/status', requestHandler(handleUpdateStatus));
-router.patch('/update-status/:id', requestHandler(handleUpdateStatus));
-
-/**
- * @swagger
- * /incident/{id}/history:
+ *         description: Incident deleted successfully
+ *
+ * /incident/history-incident/{id}:
  *   get:
  *     summary: View History Timeline for Incident
  *     tags: [Incident]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     parameters:
  *       - name: id
  *         in: path
@@ -363,18 +290,16 @@ router.patch('/update-status/:id', requestHandler(handleUpdateStatus));
  *     responses:
  *       200:
  *         description: Incident history timeline
- */
-router.get('/:id/history', requestHandler(handleGetHistory));
-router.get('/history-incident/:id', requestHandler(handleGetHistory));
-
-/**
- * @swagger
- * /incident/action/photo-video/{id}:
+ *
+ * /incident/action-photo-video/{id}:
  *   put:
- *     summary: Action Button - Upload Photo / Video File to Incident
+ *     summary: Action Button - Upload Photo / Video / Voice Note to Incident
  *     tags: [Incident]
  *     security:
  *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
  *     parameters:
  *       - name: id
  *         in: path
@@ -389,18 +314,99 @@ router.get('/history-incident/:id', requestHandler(handleGetHistory));
  *             properties:
  *               remarks:
  *                 type: string
- *                 description: Photo/Video remarks
+ *                 example: "Attached site photos"
  *               files:
  *                 type: array
  *                 items:
  *                   type: string
  *                   format: binary
- *                 description: Select photo or video files from disk
  *     responses:
  *       200:
- *         description: Photo/Video attached to incident successfully
+ *         description: Media attached to incident successfully
  */
-router.put('/action/photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
-router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandler(handleAddPhotoVideo));
+
+router.all('*', authService.validate);
+
+const extractUploadedFilesAndUrls = async (req) => {
+    let voiceNoteUrl = req.body?.voiceNoteUrl;
+    let mediaUrls = Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls : (req.body?.mediaUrls ? [req.body.mediaUrls] : []);
+
+    const files = req.files || (req.file ? [req.file] : []);
+    if (files && files.length > 0) {
+        const filePaths = files.map((f) => f.path);
+        const uploadedResults = await GCSUploader.uploadMultipleToGCS(filePaths, 'incident');
+
+        files.forEach((f, idx) => {
+            const resultUrl = uploadedResults[idx]?.publicUrl;
+            if (!resultUrl) return;
+
+            const isAudio = (f.mimetype || '').includes('audio') || (f.originalname || '').match(/\.(mp3|wav|m4a|aac|ogg|webm)$/i) || f.fieldname === 'voiceNote' || f.fieldname === 'voiceNoteFile';
+            if (isAudio) {
+                voiceNoteUrl = resultUrl;
+            } else {
+                mediaUrls.push(resultUrl);
+            }
+        });
+    }
+
+    return { voiceNoteUrl, mediaUrls: [...new Set(mediaUrls)] };
+};
+
+router.post('/search-incident', (req, res, next) => {
+    if (req.user.role !== "Super Admin") {
+        req.body.clientId = req.user.clientId;
+        req.body.companyId = req.headers['company'];
+    }
+    return requestHandler(fetchAllData)(req, res, next);
+});
+
+router.post('/details-incident/:id', (req, res, next) => {
+    if (req.user.role !== "Super Admin") {
+        req.body.clientId = req.user.clientId;
+        req.body.companyId = req.headers['company'];
+    }
+    return requestHandler(fetchById)(req, res, next);
+});
+
+router.post('/add-incident', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        reportedById: req.user?.id,
+        companyId: req.headers['company'] || req.user?.companyId,
+        clientId: req.user?.clientId,
+    };
+    return incidentService.createIncident(payload);
+}));
+
+router.put('/update-incident/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
+    return incidentService.updateIncident(req.params.id, payload);
+}));
+
+router.delete('/delete-incident/:id?', requestHandler(softDeleteData));
+
+router.get('/history-incident/:id', requestHandler(async (req) => {
+    return incidentService.getIncidentHistory(req.params.id);
+}));
+
+router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+    const payload = {
+        ...req.body,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        actionById: req.user?.id,
+    };
+    return incidentService.addPhotoVideo(req.params.id, payload);
+}));
 
 module.exports = router;
