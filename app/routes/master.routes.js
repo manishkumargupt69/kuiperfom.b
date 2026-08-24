@@ -20,8 +20,8 @@ const itemSubGroupController = require('../modules/masterData/inventory/itemSubG
 const shipPointController = require('../modules/masterData/operationalData/shipPoint/shipPoint.controller');
 const oemController = require('../modules/masterData/inventory/oem/oem.controller');
 const oemProductController = require('../modules/masterData/inventory/oem/oemProduct.controller');
-const itemIncidentGroupController = require('../modules/masterData/fleet/itemIncidentGroup/itemIncidentGroup.controller');
-const itemIncidentSubGroupController = require('../modules/masterData/fleet/itemIncidentSubGroup/itemIncidentSubGroup.controller');
+const incidentGroupController = require('../modules/masterData/fleet/incidentGroup/incidentGroup.controller');
+const incidentSubGroupController = require('../modules/masterData/fleet/incidentSubGroup/incidentSubGroup.controller');
 
 module.exports = (app) => {
     app.use('/client', clientController);
@@ -33,8 +33,8 @@ module.exports = (app) => {
     app.use('/department', departmentController);
     app.use('/itemWorkGroup', itemWorkGroupController);
     app.use('/itemWorkSubGroup', itemWorkSubGroupController);
-    app.use('/itemIncidentGroup', itemIncidentGroupController);
-    app.use('/itemIncidentSubGroup', itemIncidentSubGroupController);
+    app.use('/incidentGroup', incidentGroupController);
+    app.use('/incidentSubGroup', incidentSubGroupController);
     app.use('/item', itemController);
     app.use('/systemLevel', systemLevelController);
     app.use('/financialYear', financialYearController);

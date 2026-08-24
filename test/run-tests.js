@@ -57,16 +57,16 @@ runTest('Auth, User, Work Request, Incident & Incident Master Group modules load
     const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
     const incidentController = require('../app/modules/operation/incident/incident.controller');
     const incidentService = require('../app/modules/operation/incident/incident.service');
-    const itemIncidentGroupController = require('../app/modules/masterData/fleet/itemIncidentGroup/itemIncidentGroup.controller');
-    const itemIncidentSubGroupController = require('../app/modules/masterData/fleet/itemIncidentSubGroup/itemIncidentSubGroup.controller');
+    const incidentGroupController = require('../app/modules/masterData/fleet/incidentGroup/incidentGroup.controller');
+    const incidentSubGroupController = require('../app/modules/masterData/fleet/incidentSubGroup/incidentSubGroup.controller');
     assert.ok(authController, 'authController should be loaded');
     assert.ok(userController, 'userController should be loaded');
     assert.ok(workRequestController, 'workRequestController should be loaded');
     assert.ok(workRequestService, 'workRequestService should be loaded');
     assert.ok(incidentController, 'incidentController should be loaded');
     assert.ok(incidentService, 'incidentService should be loaded');
-    assert.ok(itemIncidentGroupController, 'itemIncidentGroupController should be loaded');
-    assert.ok(itemIncidentSubGroupController, 'itemIncidentSubGroupController should be loaded');
+    assert.ok(incidentGroupController, 'incidentGroupController should be loaded');
+    assert.ok(incidentSubGroupController, 'incidentSubGroupController should be loaded');
 });
 
 console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);
