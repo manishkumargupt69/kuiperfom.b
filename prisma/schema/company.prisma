@@ -43,6 +43,8 @@ model MST_ADM_Company {
   clientWiseCity                 MST_ADM_GEO_City_ClientWise[]
   itemWorkGroups                 MST_FLT_Item_Work_Group[]
   itemWorkSubGroups              MST_FLT_Item_Work_Sub_Group[]
+  incidentTypes                  MST_FLT_Incident_Type[]
+  incidentSubTypes               MST_FLT_Incident_Sub_Type[]
   itemSubGroups                  MST_INV_Item_Sub_Group[]
   userAttendance                 OPS_User_Attendance[]
   workRequests                   OPS_Work_Request[]
