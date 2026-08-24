@@ -142,7 +142,11 @@ const buildSwaggerOptions = (req) => {
 const swaggerUiOptions = {
     swaggerOptions: {
         defaultModelsExpandDepth: -1,
+        docExpansion: 'list',
+        filter: true,
+        showRequestHeaders: true,
     },
+    customSiteTitle: 'FOM-B API Documentation',
 };
 
 const getSwaggerDocs = (req) => swaggerJsDoc(buildSwaggerOptions(req));
