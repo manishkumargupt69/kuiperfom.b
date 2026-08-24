@@ -30,6 +30,11 @@ runTest('Swagger configuration builds valid OpenAPI 3.0 document', () => {
     docs.servers.forEach(server => {
         assert.ok(server.url.startsWith('/') || server.url.startsWith('http://') || server.url.startsWith('https://'), `Server URL must use valid http/https scheme or relative path: ${server.url}`);
     });
+
+    const mockFomReq = { headers: { referer: 'http://34.100.253.156/fom-api/api-docs/' }, get: () => '34.100.253.156', protocol: 'http' };
+    const docsFom = getSwaggerDocs(mockFomReq);
+    assert.strictEqual(docsFom.servers[0].url, '/fom-api', 'Relative server URL should be /fom-api when accessed via /fom-api prefix');
+    assert.strictEqual(docsFom.servers[1].url, 'http://34.100.253.156/fom-api', 'Absolute server URL should include /fom-api prefix');
 });
 
 // Test 2: Auth Security MPIN Format Validation

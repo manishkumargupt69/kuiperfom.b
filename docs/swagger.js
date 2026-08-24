@@ -25,6 +25,16 @@ const resolveBasePath = (req) => {
         return '/fom-api';
     }
 
+    const referer = req?.headers?.referer || req?.headers?.origin || '';
+    if (referer.includes('/fom-api')) {
+        return '/fom-api';
+    }
+
+    const forwardedUri = req?.headers?.['x-forwarded-uri'] || req?.headers?.['x-original-uri'] || '';
+    if (forwardedUri.includes('/fom-api')) {
+        return '/fom-api';
+    }
+
     const env = process.env.NODE_ENV;
     if (env === 'local' || !env) {
         return '';
