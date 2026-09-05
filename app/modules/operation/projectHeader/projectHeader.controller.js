@@ -135,6 +135,12 @@ router.post('/add-project', requestHandler(async (req) => {
     return projectHeaderService.createProject(payload);
 }));
 
+const {
+    fetchAllData,
+    fetchById,
+    softDeleteData,
+} = require('../../../shared/helpers/masterCreator')({ table: 'OPS_Project_Header' });
+
 /**
  * @swagger
  * /project-header/search-project:
@@ -148,9 +154,14 @@ router.post('/add-project', requestHandler(async (req) => {
  *       200:
  *         description: List of projects with pagination
  */
-router.post('/search-project', requestHandler(async (req) => {
-    return projectHeaderService.searchProjects(req.body, req.user);
-}));
+router.post('/search-project', (req, res, next) => {
+    req.body = req.body || {};
+    if (req.user.role !== 'Super Admin') {
+        req.body.clientId = [req.user.clientId, 1000];
+        req.body.companyId = [req.headers['company'], ''];
+    }
+    return requestHandler(fetchAllData)(req, res, next);
+});
 
 /**
  * @swagger
@@ -171,10 +182,14 @@ router.post('/search-project', requestHandler(async (req) => {
  *       200:
  *         description: Project header details with linked work items & assigned users
  */
-router.post(['/details-project/:id', '/details-project'], requestHandler(async (req) => {
-    const id = req.params.id || req.body.id;
-    return projectHeaderService.getProjectById(id, req.body);
-}));
+router.post(['/details-project/:id', '/details-project'], (req, res, next) => {
+    req.body = req.body || {};
+    if (req.user.role !== 'Super Admin') {
+        req.body.clientId = [req.user.clientId, 1000];
+        req.body.companyId = [req.headers['company'], ''];
+    }
+    return requestHandler(fetchById)(req, res, next);
+});
 
 /**
  * @swagger
