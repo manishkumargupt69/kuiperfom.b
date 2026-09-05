@@ -211,7 +211,7 @@ router.post(['/details-project/:id', '/details-project'], (req, res, next) => {
  *         description: Project updated successfully
  */
 router.put('/update-project/:id', requestHandler(async (req) => {
-    return projectHeaderService.updateProject(req.params.id, req.body);
+    return projectHeaderService.updateProject(req.params.id, req.body, req.user);
 }));
 
 /**

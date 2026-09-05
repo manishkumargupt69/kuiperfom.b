@@ -30,7 +30,7 @@ async function generateProjectNumber(offset = 0) {
 /**
  * Generate sequential Request Number for Work Item (e.g. WR-20260905-0001)
  */
-async function generateRequestNumber(offset = 0) {
+async function generateRequestNumber() {
     if (!prisma.oPS_WorkItem_Against_Project) {
         throw AppError.internal("Prisma model 'oPS_WorkItem_Against_Project' is not initialized. Please stop server, run 'npx prisma generate', and restart backend.");
     }
@@ -49,7 +49,7 @@ async function generateRequestNumber(offset = 0) {
         if (!isNaN(parsed)) lastSeq = parsed;
     }
 
-    const nextSeq = String(lastSeq + 1 + offset).padStart(4, '0');
+    const nextSeq = String(lastSeq + 1).padStart(4, '0');
     return `${prefix}${nextSeq}`;
 }
 
@@ -234,7 +234,7 @@ async function createProject(payload) {
                 clientId: resolvedClientId,
                 createdById,
                 ...item,
-            }, i);
+            });
         }
     }
 
@@ -244,7 +244,7 @@ async function createProject(payload) {
 /**
  * 2. Update Project Header
  */
-async function updateProject(id, payload) {
+async function updateProject(id, payload, user = {}) {
     const existing = await prisma.oPS_Project_Header.findUnique({ where: { id } });
     if (!existing) {
         throw AppError.notFound('Project Header not found');
@@ -264,6 +264,53 @@ async function updateProject(id, payload) {
         where: { id },
         data: updateData,
     });
+
+    const workItemsArray = payload.workItemProjects || payload.items || payload.workItems;
+    if (Array.isArray(workItemsArray)) {
+        for (let i = 0; i < workItemsArray.length; i++) {
+            const item = workItemsArray[i];
+            if (!item || typeof item !== 'object') continue;
+
+            if (item.id) {
+                // Update existing work item
+                const workItemData = {};
+                if (item.workGroupId !== undefined) workItemData.workGroupId = item.workGroupId;
+                if (item.workSubGroupId !== undefined) workItemData.workSubGroupId = item.workSubGroupId;
+                if (item.workItemId !== undefined) workItemData.workItemId = item.workItemId;
+                if (item.targetCompletionDate !== undefined) workItemData.targetCompletionDate = item.targetCompletionDate ? new Date(item.targetCompletionDate) : null;
+                if (item.remarks !== undefined) workItemData.remarks = item.remarks;
+                if (item.status !== undefined) workItemData.status = item.status;
+
+                if (Object.keys(workItemData).length > 0) {
+                    await prisma.oPS_WorkItem_Against_Project.update({
+                        where: { id: item.id },
+                        data: workItemData,
+                    });
+                }
+
+                if (item.assignedUserIds !== undefined) {
+                    const userIdsToAssign = Array.isArray(item.assignedUserIds)
+                        ? item.assignedUserIds.filter(Boolean)
+                        : (typeof item.assignedUserIds === 'string' && item.assignedUserIds.trim() ? [item.assignedUserIds.trim()] : []);
+
+                    await prisma.oPS_Assigned_User_Against_WorkItem.deleteMany({
+                        where: { workItemAgainstProjectId: item.id }
+                    });
+                    if (userIdsToAssign.length > 0) {
+                        await assignUsersToWorkItem(item.id, userIdsToAssign, user?.id || existing.createdById);
+                    }
+                }
+            } else {
+                // Add new work item to project
+                await addWorkItemToProject({
+                    projectId: id,
+                    clientId: existing.clientId,
+                    createdById: user?.id || existing.createdById,
+                    ...item,
+                });
+            }
+        }
+    }
 
     return getProjectById(id);
 }
