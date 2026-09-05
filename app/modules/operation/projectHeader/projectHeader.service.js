@@ -186,37 +186,52 @@ async function deleteProject(id) {
 /**
  * 4. Get Project Header by ID
  */
-async function getProjectById(id) {
-    const project = await prisma.oPS_Project_Header.findUnique({
-        where: { id },
-        include: {
-            company: { include: { client: true } },
-            city: true,
-            createdBy: { select: { id: true, name: true, email: true } },
-            workItemProjects: {
-                include: {
-                    workGroup: { include: { itemWorkGroup: true } },
-                    workSubGroup: { include: { itemWorkSubGroup: true } },
-                    workItem: true,
-                    assignedUsers: {
-                        include: {
-                            assignedToUser: { select: { id: true, name: true, email: true, mobile: true } },
-                        },
+async function getProjectById(id, payload = {}) {
+    const targetId = id || payload.id;
+    if (!targetId) {
+        throw AppError.badRequest('Project Header ID is required');
+    }
+
+    const defaultInclude = {
+        company: { include: { client: true } },
+        city: true,
+        createdBy: { select: { id: true, name: true, email: true } },
+        workItemProjects: {
+            include: {
+                workGroup: { include: { itemWorkGroup: true } },
+                workSubGroup: { include: { itemWorkSubGroup: true } },
+                workItem: true,
+                assignedUsers: {
+                    include: {
+                        assignedToUser: { select: { id: true, name: true, email: true, mobile: true } },
                     },
-                    history: {
-                        include: { actionBy: { select: { id: true, name: true } } },
-                        orderBy: { actionAt: 'desc' },
-                    },
+                },
+                history: {
+                    include: { actionBy: { select: { id: true, name: true } } },
+                    orderBy: { actionAt: 'desc' },
                 },
             },
         },
+    };
+
+    const project = await prisma.oPS_Project_Header.findUnique({
+        where: { id: targetId },
+        include: defaultInclude,
     });
 
     if (!project) {
         throw AppError.notFound('Project Header not found');
     }
 
-    return formatProjectHeader(project);
+    const formatted = formatProjectHeader(project);
+
+    return {
+        message: 'Data Get Successfully',
+        data: {
+            data: formatted,
+            ...formatted,
+        },
+    };
 }
 
 /**

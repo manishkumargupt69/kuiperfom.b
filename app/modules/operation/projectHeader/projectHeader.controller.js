@@ -171,8 +171,9 @@ router.post('/search-project', requestHandler(async (req) => {
  *       200:
  *         description: Project header details with linked work items & assigned users
  */
-router.post('/details-project/:id', requestHandler(async (req) => {
-    return projectHeaderService.getProjectById(req.params.id);
+router.post(['/details-project/:id', '/details-project'], requestHandler(async (req) => {
+    const id = req.params.id || req.body.id;
+    return projectHeaderService.getProjectById(id, req.body);
 }));
 
 /**
