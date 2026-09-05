@@ -180,6 +180,43 @@ const applyScopedFieldFilter = async ({ table, where, field, value }) => {
     }
 };
 
+const applyCompanyIdFilter = async ({ table, where, companyId }) => {
+    if (companyId === undefined || companyId === null) return;
+
+    const modelFields = await getModelFieldsWithTypes(table);
+    if (!modelFields || !modelFields.companyId) return;
+
+    const isNullable = !modelFields.companyId.isRequired;
+    const incoming = Array.isArray(companyId) ? companyId : [companyId];
+    const validIds = incoming
+        .map(id => (id ? String(id).trim() : ""))
+        .filter(id => id !== "");
+
+    const hasEmptyOrNull = incoming.some(id => !id || String(id).trim() === "");
+
+    const orConditions = [];
+
+    if (validIds.length > 0) {
+        orConditions.push({ companyId: { in: validIds } });
+    }
+
+    if (hasEmptyOrNull) {
+        if (isNullable) {
+            orConditions.push({ companyId: null });
+        }
+        orConditions.push({ companyId: "" });
+    }
+
+    if (orConditions.length > 0) {
+        if (!where.AND) where.AND = [];
+        if (orConditions.length === 1) {
+            where.AND.push(orConditions[0]);
+        } else {
+            where.AND.push({ OR: orConditions });
+        }
+    }
+};
+
 const sanitizeNestedRelationArgs = async (relatedModelName, relationArgs) => {
     if (!relationArgs || typeof relationArgs !== 'object' || Array.isArray(relationArgs)) {
         return relationArgs;
@@ -691,39 +728,16 @@ const fetchById = ({ table }) => {
 
             const where = { id };
 
-            if (clientId !== undefined) {
-                where.clientId = Array.isArray(req.body.clientId)
-                    ? { in: req.body.clientId }
-                    : req.body.clientId;
-            }
-
-            if (companyId !== undefined && companyId !== null) {
-
-                const incoming = Array.isArray(companyId)
-                    ? companyId
-                    : [companyId];
-
-                const validIds = incoming
-                    .map(id => (id ? String(id).trim() : ""))
-                    .filter(id => id !== "");
-
-                if (!where.AND) where.AND = [];
-
-                const orConditions = [];
-
-                if (validIds.length > 0) {
-                    orConditions.push({ companyId: { in: validIds } });
-                }
-
-                if (incoming.some(id => !id || String(id).trim() === "")) {
-                    orConditions.push({ companyId: null });
-                    orConditions.push({ companyId: "" });
-                }
-
-                if (orConditions.length > 0) {
-                    where.AND.push({ OR: orConditions });
+            if (clientId !== undefined && clientId !== null) {
+                const fieldNames = await getModelFieldNames(table);
+                if (fieldNames.includes('clientId')) {
+                    where.clientId = Array.isArray(clientId)
+                        ? { in: clientId }
+                        : clientId;
                 }
             }
+
+            await applyCompanyIdFilter({ table, where, companyId });
 
             await applyScopedFieldFilter({ table, where, field: 'branchId', value: branchId });
             await applyScopedFieldFilter({ table, where, field: 'locationId', value: locationId });
@@ -916,8 +930,11 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
             let { where, orderBy, include, select, distinct } = filterOptions;
 
             // Handle clientId filtering
-            if (clientId !== undefined) {
-                where.clientId = Array.isArray(clientId) ? { in: clientId } : clientId;
+            if (clientId !== undefined && clientId !== null) {
+                const fieldNames = await getModelFieldNames(table);
+                if (fieldNames.includes('clientId')) {
+                    where.clientId = Array.isArray(clientId) ? { in: clientId } : clientId;
+                }
             }
 
             if (req.body._rawWhere) {
@@ -930,34 +947,7 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
                 Object.assign(where, rest);
             }
 
-            // Handle companyId filtering
-            if (companyId !== undefined && companyId !== null) {
-
-                const incoming = Array.isArray(companyId)
-                    ? companyId
-                    : [companyId];
-
-                const validIds = incoming
-                    .map(id => (id ? String(id).trim() : ""))
-                    .filter(id => id !== "");
-
-                if (!where.AND) where.AND = [];
-
-                const orConditions = [];
-
-                if (validIds.length > 0) {
-                    orConditions.push({ companyId: { in: validIds } });
-                }
-
-                if (incoming.some(id => !id || String(id).trim() === "")) {
-                    orConditions.push({ companyId: null });
-                    orConditions.push({ companyId: "" });
-                }
-
-                if (orConditions.length > 0) {
-                    where.AND.push({ OR: orConditions });
-                }
-            }
+            await applyCompanyIdFilter({ table, where, companyId });
 
             await applyScopedFieldFilter({ table, where, field: 'locationId', value: locationId });
             await applyScopedFieldFilter({ table, where, field: 'bookingBranchId', value: bookingBranchId });
