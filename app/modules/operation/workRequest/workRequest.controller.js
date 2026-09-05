@@ -482,4 +482,91 @@ router.get('/history-work-request/:id', requestHandler(async (req) => {
     return workRequestService.getWorkRequestHistory(req.params.id);
 }));
 
+/**
+ * @swagger
+ * /workRequest/dashboard:
+ *   get:
+ *     summary: 4.2 Dashboard - List of work projects assigned to current user
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     responses:
+ *       200:
+ *         description: List of assigned work projects with work group count
+ *   post:
+ *     summary: 4.2 Dashboard - List of work projects assigned to current user
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     responses:
+ *       200:
+ *         description: List of assigned work projects with work group count
+ *
+ * /workRequest/project-workgroups/{projectId}:
+ *   get:
+ *     summary: 4.3 Work Group Assigned Display - Header Info & List of Work Groups
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: projectId
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Client Name, Project Name, City, Start Date, and Work Groups with assigned work item counts
+ *   post:
+ *     summary: 4.3 Work Group Assigned Display - Header Info & List of Work Groups
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *     parameters:
+ *       - name: projectId
+ *         in: path
+ *         required: false
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Client Name, Project Name, City, Start Date, and Work Groups with assigned work item counts
+ */
+
+router.post('/create-project-jobsheet', requestHandler(async (req) => {
+    const payload = {
+        ...req.body,
+        createdById: req.user?.id,
+        companyId: req.body.companyId || req.headers['company'] || req.user?.companyId,
+        clientId: req.user?.clientId,
+    };
+    return workRequestService.createProjectJobsheet(payload);
+}));
+
+const handleDashboard = async (req) => {
+    return workRequestService.getDashboardProjects(req.user, { ...req.query, ...req.body });
+};
+
+router.get('/dashboard', requestHandler(handleDashboard));
+router.post('/dashboard', requestHandler(handleDashboard));
+
+const handleProjectWorkGroups = async (req) => {
+    const projectId = req.params.projectId || req.body?.projectId || req.query?.projectId;
+    return workRequestService.getProjectWorkGroups(projectId, req.user, { ...req.query, ...req.body });
+};
+
+router.get('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
+router.get('/project-workgroups', requestHandler(handleProjectWorkGroups));
+router.post('/project-workgroups/:projectId?', requestHandler(handleProjectWorkGroups));
+
 module.exports = router;
+
+

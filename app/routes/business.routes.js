@@ -5,6 +5,7 @@ const incidentController = require('../modules/operation/incident/incident.contr
 const logisticsController = require('../modules/operation/logistics/logistics.controller');
 const workItemSkillMappingController = require('../modules/masterData/fleet/workItemSkillMapping/workItemSkillMapping.controller');
 const workItemDetailSkillMappingController = require('../modules/masterData/fleet/workItemDetailSkillMapping/workItemDetailSkillMapping.controller');
+const projectHeaderController = require('../modules/operation/projectHeader/projectHeader.controller');
 const accountHeadController = require('../modules/masterData/account/accountHead/accountHead.controller');
 const accountGroupController = require('../modules/masterData/account/accountGroup/accountGroup.controller');
 const accountSubGroupController = require('../modules/masterData/account/accountSubGroup/accountSubGroup.controller');
@@ -17,6 +18,8 @@ module.exports = (app) => {
     app.use('/location', locationController);
     app.use('/work-request', workRequestController);
     app.use('/workRequest', workRequestController);
+    app.use('/project-header', projectHeaderController);
+    app.use('/projectHeader', projectHeaderController);
     app.use('/incident', incidentController);
     app.use('/incidents', incidentController);
     app.use('/logistics', logisticsController);

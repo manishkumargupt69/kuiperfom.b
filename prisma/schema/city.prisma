@@ -27,6 +27,7 @@ model MST_ADM_GEO_City {
   deletedBy           String?
   deletedAt           DateTime?
   deleted             Boolean                           @default(false)
+  projectHeaders      OPS_Project_Header[]
 
   @@unique([cityCode, name, stateId, countryId, clientId, companyId])
   @@schema("public")

@@ -65,6 +65,7 @@ model MST_ADM_Company {
   shipPoint                      MST_OPS_ShipPoint[]
   oem                            MST_FLT_Oem[]
   oemProducts                    MST_FLT_Oem_Product[]
+  projectHeaders                 OPS_Project_Header[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

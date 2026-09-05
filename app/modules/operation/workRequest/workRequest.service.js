@@ -585,8 +585,362 @@ async function getWorkRequestHistory(id) {
     }));
 }
 
+/**
+ * Create Project Jobsheet / Work Request with Work Groups & Items assigned to User
+ */
+async function createProjectJobsheet(payload) {
+    const {
+        companyId,
+        clientId,
+        assignedToUserId,
+        targetCompletionDate,
+        remarks,
+        items,
+        createdById,
+    } = payload;
+
+    if (!companyId) {
+        throw AppError.badRequest('Project (companyId) is required');
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+        if (payload.workGroupId) {
+            return createWorkRequest(payload);
+        }
+        throw AppError.badRequest('At least one work group / item is required in items array');
+    }
+
+    const createdRequests = [];
+
+    for (const item of items) {
+        const reqPayload = {
+            companyId,
+            clientId,
+            workGroupId: item.workGroupId || payload.workGroupId || null,
+            workSubGroupId: item.workSubGroupId || payload.workSubGroupId || null,
+            workItemId: item.workItemId || null,
+            assignedToUserId: item.assignedToUserId || assignedToUserId || null,
+            targetCompletionDate: item.targetCompletionDate || targetCompletionDate || null,
+            remarks: item.remarks || remarks || null,
+            createdById,
+        };
+
+        const created = await createWorkRequest(reqPayload);
+        createdRequests.push(created);
+    }
+
+    return {
+        message: 'Project jobsheet created and assigned successfully',
+        data: createdRequests,
+    };
+}
+
+/**
+ * 4.2 Dashboard: List of work projects assigned to current user with work group counts
+ */
+async function getDashboardProjects(user, queryParams = {}) {
+    const userId = user?.id;
+    const userRole = user?.role;
+    const clientId = userRole !== 'Super Admin' ? user?.clientId : (queryParams.clientId ? parseInt(queryParams.clientId, 10) : undefined);
+    const companyId = queryParams.companyId;
+
+    const where = {};
+    if (userRole !== 'Super Admin' && userId) {
+        where.assignedToUserId = userId;
+    }
+    if (clientId) {
+        where.clientId = clientId;
+    }
+    if (companyId) {
+        where.companyId = companyId;
+    }
+
+    let workRequests = await prisma.oPS_Work_Request.findMany({
+        where,
+        include: {
+            company: {
+                select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    city: { select: { id: true, name: true } },
+                    client: { select: { id: true, name: true, displayName: true } },
+                },
+            },
+            workGroup: {
+                include: { itemWorkGroup: true },
+            },
+        },
+        orderBy: { createdAt: 'desc' },
+    });
+
+    if (workRequests.length === 0 && (userRole === 'Super Admin' || userRole === 'Admin')) {
+        const fallbackWhere = {};
+        if (clientId) fallbackWhere.clientId = clientId;
+        if (companyId) fallbackWhere.companyId = companyId;
+
+        workRequests = await prisma.oPS_Work_Request.findMany({
+            where: fallbackWhere,
+            include: {
+                company: {
+                    select: {
+                        id: true,
+                        name: true,
+                        code: true,
+                        city: { select: { id: true, name: true } },
+                        client: { select: { id: true, name: true, displayName: true } },
+                    },
+                },
+                workGroup: {
+                    include: { itemWorkGroup: true },
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+    }
+
+    const projectMap = new Map();
+
+    for (const req of workRequests) {
+        const pId = req.companyId || req.company?.id || 'unassigned-project';
+        const pName = req.company?.name || 'General Project';
+        const cName = req.company?.client?.displayName || req.company?.client?.name || 'Client N/A';
+
+        if (!projectMap.has(pId)) {
+            projectMap.set(pId, {
+                projectId: pId,
+                projectName: pName,
+                clientName: cName,
+                workGroupSet: new Set(),
+            });
+        }
+
+        const wgId = req.workGroupId;
+        if (wgId) {
+            projectMap.get(pId).workGroupSet.add(wgId);
+        }
+    }
+
+    if (projectMap.size === 0 && (userRole === 'Super Admin' || userRole === 'Admin')) {
+        const companies = await prisma.mST_ADM_Company.findMany({
+            where: clientId ? { clientId } : {},
+            include: {
+                client: { select: { name: true, displayName: true } },
+                itemWorkGroups: { select: { id: true } },
+            },
+            take: 10,
+        });
+
+        for (const comp of companies) {
+            projectMap.set(comp.id, {
+                projectId: comp.id,
+                projectName: comp.name,
+                clientName: comp.client?.displayName || comp.client?.name || 'Client N/A',
+                workGroupSet: new Set(comp.itemWorkGroups.map(w => w.id)),
+            });
+        }
+    }
+
+    const projectsList = Array.from(projectMap.values()).map(p => ({
+        projectId: p.projectId,
+        projectName: p.projectName,
+        clientName: p.clientName,
+        assignedWorkGroupCount: p.workGroupSet.size,
+    }));
+
+    return {
+        message: 'Dashboard work projects retrieved successfully',
+        data: projectsList,
+    };
+}
+
+/**
+ * 4.3 Work Group Assigned Display: Client Name, Project Name, City, Start Date & Work Groups
+ */
+async function getProjectWorkGroups(projectId, user, queryParams = {}) {
+    const userId = user?.id;
+    const userRole = user?.role;
+
+    const where = {};
+    if (projectId && projectId !== 'unassigned-project') {
+        where.companyId = projectId;
+    } else if (projectId === 'unassigned-project') {
+        where.companyId = null;
+    }
+
+    if (userRole !== 'Super Admin' && userId) {
+        where.assignedToUserId = userId;
+    }
+
+    let workRequests = await prisma.oPS_Work_Request.findMany({
+        where,
+        include: {
+            company: {
+                select: {
+                    id: true,
+                    name: true,
+                    createdAt: true,
+                    city: { select: { id: true, name: true } },
+                    client: { select: { id: true, name: true, displayName: true } },
+                },
+            },
+            workGroup: {
+                include: { itemWorkGroup: true },
+            },
+            workItem: {
+                select: { id: true, itemName: true, itemCode: true },
+            },
+        },
+        orderBy: { createdAt: 'asc' },
+    });
+
+    if (workRequests.length === 0 && (userRole === 'Super Admin' || userRole === 'Admin') && projectId && projectId !== 'unassigned-project') {
+        workRequests = await prisma.oPS_Work_Request.findMany({
+            where: { companyId: projectId },
+            include: {
+                company: {
+                    select: {
+                        id: true,
+                        name: true,
+                        createdAt: true,
+                        city: { select: { id: true, name: true } },
+                        client: { select: { id: true, name: true, displayName: true } },
+                    },
+                },
+                workGroup: {
+                    include: { itemWorkGroup: true },
+                },
+                workItem: {
+                    select: { id: true, itemName: true, itemCode: true },
+                },
+            },
+            orderBy: { createdAt: 'asc' },
+        });
+    }
+
+    let clientName = 'Client N/A';
+    let projectName = 'Project N/A';
+    let city = 'City N/A';
+    let startDate = null;
+
+    if (workRequests.length > 0) {
+        const firstReq = workRequests[0];
+        clientName = firstReq.company?.client?.displayName || firstReq.company?.client?.name || 'Client N/A';
+        projectName = firstReq.company?.name || 'General Project';
+        city = firstReq.company?.city?.name || 'City N/A';
+        startDate = firstReq.company?.createdAt || firstReq.createdAt;
+    } else if (projectId && projectId !== 'unassigned-project') {
+        const company = await prisma.mST_ADM_Company.findUnique({
+            where: { id: projectId },
+            include: {
+                city: { select: { name: true } },
+                client: { select: { name: true, displayName: true } },
+            },
+        });
+        if (company) {
+            clientName = company.client?.displayName || company.client?.name || 'Client N/A';
+            projectName = company.name;
+            city = company.city?.name || 'City N/A';
+            startDate = company.createdAt;
+        }
+    }
+
+    const workGroupMap = new Map();
+
+    for (const req of workRequests) {
+        const wgId = req.workGroupId || 'unassigned-workgroup';
+        const wgName = req.workGroup?.itemWorkGroupName || req.workGroup?.itemWorkGroup?.codeValue || req.workGroup?.itemWorkGroup?.codeName || 'General Workgroup';
+
+        if (!workGroupMap.has(wgId)) {
+            workGroupMap.set(wgId, {
+                workGroupId: wgId,
+                workGroupName: wgName,
+                workItemMap: new Map(),
+            });
+        }
+
+        const itemKey = req.workItemId || req.id;
+        const itemObj = {
+            id: req.id,
+            workItemId: req.workItemId || req.id,
+            workItemName: req.workItem?.itemName || req.workItem?.description || req.remarks || 'Work Item',
+            workItemCode: req.workItem?.itemCode || null,
+            workSubGroupId: req.workSubGroupId || null,
+            status: req.status || 'PENDING',
+            progressPercent: req.progressPercent || 0.0,
+            targetCompletionDate: req.targetCompletionDate || null,
+            remarks: req.remarks || null,
+        };
+
+        workGroupMap.get(wgId).workItemMap.set(itemKey, itemObj);
+    }
+
+    if (workGroupMap.size === 0 && projectId && projectId !== 'unassigned-project') {
+        const skillMappings = await prisma.mST_FLT_Work_Item_Skill_Mapping_Header.findMany({
+            where: { companyId: projectId, deleted: false },
+            include: {
+                workGroup: { include: { itemWorkGroup: true } },
+                maintenanceWorkItems: {
+                    where: { deleted: false },
+                    include: { workItem: true },
+                },
+            },
+        });
+
+        for (const sm of skillMappings) {
+            const wgId = sm.workGroupId;
+            const wgName = sm.workGroup?.itemWorkGroupName || sm.workGroup?.itemWorkGroup?.codeValue || sm.workGroup?.itemWorkGroup?.codeName || 'General Workgroup';
+
+            if (!workGroupMap.has(wgId)) {
+                workGroupMap.set(wgId, {
+                    workGroupId: wgId,
+                    workGroupName: wgName,
+                    workItemMap: new Map(),
+                });
+            }
+
+            for (const item of (sm.maintenanceWorkItems || [])) {
+                const itemObj = {
+                    id: item.id,
+                    workItemId: item.workItemId,
+                    workItemName: item.workItem?.itemName || item.workItemDescription || 'Work Item',
+                    workItemCode: item.workItem?.itemCode || null,
+                    workSubGroupId: item.workSubGroupId || null,
+                    status: 'PENDING',
+                    progressPercent: 0.0,
+                    targetCompletionDate: null,
+                    remarks: null,
+                };
+                workGroupMap.get(wgId).workItemMap.set(item.id, itemObj);
+            }
+        }
+    }
+
+    const workGroupsList = Array.from(workGroupMap.values()).map(wg => {
+        const items = Array.from(wg.workItemMap.values());
+        return {
+            workGroupId: wg.workGroupId,
+            workGroupName: wg.workGroupName,
+            assignedWorkItemCount: items.length,
+            workItems: items,
+        };
+    });
+
+    return {
+        message: 'Work group assigned details retrieved successfully',
+        data: {
+            clientName,
+            projectName,
+            city,
+            startDate,
+            workGroups: workGroupsList,
+        },
+    };
+}
+
 module.exports = {
     createWorkRequest,
+    createProjectJobsheet,
     updateWorkRequest,
     updateWorkRequestStatus,
     startWorkRequest,
@@ -598,4 +952,7 @@ module.exports = {
     getWorkRequests,
     getWorkRequestById,
     getWorkRequestHistory,
+    getDashboardProjects,
+    getProjectWorkGroups,
 };
+

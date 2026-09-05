@@ -1,0 +1,92 @@
+model OPS_Project_Header {
+  id                   String                         @id @default(uuid())
+  projectNumber        String                         @unique
+  projectName          String
+  clientId             Int
+  companyId            String
+  company              MST_ADM_Company                @relation(fields: [companyId], references: [id])
+  cityId               String
+  city                 MST_ADM_GEO_City               @relation(fields: [cityId], references: [id])
+  startDate            DateTime?
+  targetCompletionDate DateTime?
+  status               String                         @default("PENDING")
+  remarks              String?
+  createdById          String
+  createdBy            MST_ADM_User                   @relation("CreatedProjectHeaders", fields: [createdById], references: [id])
+  createdAt            DateTime                       @default(now())
+  updatedAt            DateTime?                      @updatedAt
+  workItemProjects     OPS_WorkItem_Against_Project[]
+
+  @@index([projectNumber])
+  @@index([companyId, clientId])
+  @@schema("public")
+}
+
+model OPS_WorkItem_Against_Project {
+  id                   String                                 @id @default(uuid())
+  requestNumber        String                                 @unique
+  projectId            String
+  project              OPS_Project_Header                     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  clientId             Int
+  workGroupId          String
+  workGroup            MST_FLT_Item_Work_Group                @relation(fields: [workGroupId], references: [id])
+  workSubGroupId       String
+  workSubGroup         MST_FLT_Item_Work_Sub_Group           @relation(fields: [workSubGroupId], references: [id])
+  workItemId           String
+  workItem             MST_INV_Item                          @relation(fields: [workItemId], references: [id])
+  targetCompletionDate DateTime?
+  status               String                                 @default("PENDING")
+  progressPercent      Float?                                 @default(0.0)
+  remarks              String?
+  mediaUrls            Json?
+  voiceNoteUrl         String?
+  createdById          String
+  createdBy            MST_ADM_User                           @relation("CreatedWorkItemsAgainstProject", fields: [createdById], references: [id])
+  createdAt            DateTime                               @default(now())
+  updatedAt            DateTime?                              @updatedAt
+  assignedUsers        OPS_Assigned_User_Against_WorkItem[]
+  history              OPS_WorkItem_History_Against_Project[]
+
+  @@index([requestNumber])
+  @@index([projectId, clientId])
+  @@index([workGroupId])
+  @@index([workItemId])
+  @@schema("public")
+}
+
+model OPS_Assigned_User_Against_WorkItem {
+  id                       String                       @id @default(uuid())
+  workItemAgainstProjectId String
+  workItemAgainstProject   OPS_WorkItem_Against_Project @relation(fields: [workItemAgainstProjectId], references: [id], onDelete: Cascade)
+  assignedToUserId         String
+  assignedToUser           MST_ADM_User                 @relation("WorkItemAssignedUser", fields: [assignedToUserId], references: [id])
+  assignedById             String?
+  assignedBy               MST_ADM_User?                @relation("WorkItemAssignedByUser", fields: [assignedById], references: [id])
+  role                     String?
+  status                   String?
+  remarks                  String?
+  assignedAt               DateTime                     @default(now())
+  updatedAt                DateTime?                    @updatedAt
+
+  @@index([workItemAgainstProjectId])
+  @@index([assignedToUserId])
+  @@schema("public")
+}
+
+model OPS_WorkItem_History_Against_Project {
+  id                       String                       @id @default(uuid())
+  workItemAgainstProjectId String
+  workItemAgainstProject   OPS_WorkItem_Against_Project @relation(fields: [workItemAgainstProjectId], references: [id], onDelete: Cascade)
+  actionType               String?
+  status                   String
+  progressPercent          Float?
+  remarks                  String?
+  mediaUrls                Json?
+  voiceNoteUrl             String?
+  actionById               String?
+  actionBy                 MST_ADM_User?                @relation(fields: [actionById], references: [id])
+  actionAt                 DateTime                     @default(now())
+
+  @@index([workItemAgainstProjectId, actionAt])
+  @@schema("public")
+}

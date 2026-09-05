@@ -69,7 +69,28 @@ runTest('Auth, User, Work Request, Incident & Incident Master Type modules load 
     assert.ok(incidentSubTypeController, 'incidentSubTypeController should be loaded');
 });
 
+// Test 4: Check 4.2 Dashboard & 4.3 Work Group Assigned functions in workRequestService
+runTest('workRequestService exports getDashboardProjects (4.2) and getProjectWorkGroups (4.3)', () => {
+    const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
+    assert.strictEqual(typeof workRequestService.getDashboardProjects, 'function', 'getDashboardProjects should be a function');
+    assert.strictEqual(typeof workRequestService.getProjectWorkGroups, 'function', 'getProjectWorkGroups should be a function');
+});
+
+// Test 5: Check ProjectHeader Controller & Service
+runTest('projectHeaderController and projectHeaderService load without errors and export expected CRUD & Action functions', () => {
+    const projectHeaderController = require('../app/modules/operation/projectHeader/projectHeader.controller');
+    const projectHeaderService = require('../app/modules/operation/projectHeader/projectHeader.service');
+    assert.ok(projectHeaderController, 'projectHeaderController should be loaded');
+    assert.strictEqual(typeof projectHeaderService.createProject, 'function', 'createProject should be a function');
+    assert.strictEqual(typeof projectHeaderService.addWorkItemToProject, 'function', 'addWorkItemToProject should be a function');
+    assert.strictEqual(typeof projectHeaderService.assignUsersToWorkItem, 'function', 'assignUsersToWorkItem should be a function');
+    assert.strictEqual(typeof projectHeaderService.startWorkItem, 'function', 'startWorkItem should be a function');
+    assert.strictEqual(typeof projectHeaderService.completeWorkItem, 'function', 'completeWorkItem should be a function');
+});
+
 console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);
 if (passedTests !== totalTests) {
     process.exit(1);
 }
+
+

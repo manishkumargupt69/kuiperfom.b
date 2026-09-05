@@ -83,6 +83,11 @@ model MST_ADM_User {
   reportedIncidents            OPS_Incident[]                        @relation("ReportedIncidents")
   assignedIncidents            OPS_Incident[]                        @relation("AssignedIncidents")
   incidentHistory              OPS_Incident_History[]
+  createdProjectHeaders        OPS_Project_Header[]                    @relation("CreatedProjectHeaders")
+  createdWorkItemsAgainstProject OPS_WorkItem_Against_Project[]       @relation("CreatedWorkItemsAgainstProject")
+  assignedProjectWorkItems     OPS_Assigned_User_Against_WorkItem[]    @relation("WorkItemAssignedUser")
+  assignedByProjectWorkItems   OPS_Assigned_User_Against_WorkItem[]    @relation("WorkItemAssignedByUser")
+  workItemHistoryProjectActions OPS_WorkItem_History_Against_Project[]
 
   @@unique([clientId, code, userId])
   @@index([isActive, userId])
