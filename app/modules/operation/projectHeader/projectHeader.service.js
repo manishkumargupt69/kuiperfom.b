@@ -283,12 +283,133 @@ async function deleteProject(id) {
 /**
  * 4. Get Project Header by ID
  */
-async function getProjectById(id, payload = {}) {
-    const targetId = id || payload.id;
-    if (!targetId) {
-        throw AppError.badRequest('Project Header ID is required');
+function sanitizeProjectSelect(selectObj) {
+    if (!selectObj || typeof selectObj !== 'object') return null;
+
+    const rootFields = {
+        id: true,
+        projectNumber: true,
+        projectName: true,
+        companyId: true,
+        cityId: true,
+        clientId: true,
+        startDate: true,
+        targetCompletionDate: true,
+        status: true,
+        remarks: true,
+        createdById: true,
+        createdAt: true,
+        updatedAt: true,
+    };
+
+    const prismaSelect = { ...rootFields };
+
+    if (selectObj.company) {
+        if (selectObj.company === true) {
+            prismaSelect.company = { include: { client: true } };
+        } else if (selectObj.company.select) {
+            const cSel = selectObj.company.select;
+            prismaSelect.company = {
+                select: {
+                    id: true,
+                    name: true,
+                    nameCode: true,
+                    companyCode: true,
+                    client: true,
+                    ...(cSel.nameCode ? { name: true, nameCode: true } : {}),
+                    ...(cSel.name ? { name: true } : {}),
+                    ...(cSel.id ? { id: true } : {}),
+                },
+            };
+        } else {
+            prismaSelect.company = selectObj.company;
+        }
     }
 
+    if (selectObj.city) {
+        if (selectObj.city === true) {
+            prismaSelect.city = true;
+        } else if (selectObj.city.select) {
+            const citySel = selectObj.city.select;
+            prismaSelect.city = {
+                select: {
+                    id: true,
+                    name: true,
+                    cityCode: true,
+                    ...(citySel.nameCode ? { name: true, cityCode: true } : {}),
+                    ...(citySel.name ? { name: true } : {}),
+                },
+            };
+        } else {
+            prismaSelect.city = selectObj.city;
+        }
+    }
+
+    if (selectObj.workItemProjects) {
+        if (selectObj.workItemProjects === true) {
+            prismaSelect.workItemProjects = {
+                include: {
+                    workGroup: { include: { itemWorkGroup: true } },
+                    workSubGroup: { include: { itemWorkSubGroup: true } },
+                    workItem: true,
+                    assignedUsers: {
+                        include: { assignedToUser: { select: { id: true, name: true, email: true, mobile: true } } },
+                    },
+                    history: { include: { actionBy: { select: { id: true, name: true } } } },
+                },
+            };
+        } else if (selectObj.workItemProjects.select) {
+            const itemSel = selectObj.workItemProjects.select;
+            prismaSelect.workItemProjects = {
+                select: {
+                    id: true,
+                    requestNumber: true,
+                    projectId: true,
+                    clientId: true,
+                    workGroupId: true,
+                    workSubGroupId: true,
+                    workItemId: true,
+                    targetCompletionDate: true,
+                    status: true,
+                    progressPercent: true,
+                    remarks: true,
+                    mediaUrls: true,
+                    voiceNoteUrl: true,
+                    createdById: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    ...(itemSel.workGroup ? {
+                        workGroup: {
+                            include: { itemWorkGroup: true },
+                        },
+                    } : {}),
+                    ...(itemSel.workSubGroup ? {
+                        workSubGroup: {
+                            include: { itemWorkSubGroup: true },
+                        },
+                    } : {}),
+                    ...(itemSel.workItem ? {
+                        workItem: true,
+                    } : {}),
+                    ...(itemSel.assignedUsers ? {
+                        assignedUsers: {
+                            include: { assignedToUser: { select: { id: true, name: true, email: true, mobile: true } } },
+                        },
+                    } : {}),
+                    ...(itemSel.history ? {
+                        history: { include: { actionBy: { select: { id: true, name: true } } } },
+                    } : {}),
+                },
+            };
+        } else {
+            prismaSelect.workItemProjects = selectObj.workItemProjects;
+        }
+    }
+
+    return prismaSelect;
+}
+
+function buildPrismaQueryOptions(payload = {}) {
     const defaultInclude = {
         company: { include: { client: true } },
         city: true,
@@ -311,9 +432,37 @@ async function getProjectById(id, payload = {}) {
         },
     };
 
+    if (payload.select && typeof payload.select === 'object' && Object.keys(payload.select).length > 0) {
+        return {
+            select: sanitizeProjectSelect(payload.select),
+        };
+    }
+
+    if (payload.include && typeof payload.include === 'object' && Object.keys(payload.include).length > 0) {
+        return {
+            include: payload.include,
+        };
+    }
+
+    return {
+        include: defaultInclude,
+    };
+}
+
+/**
+ * 4. Get Project Header by ID
+ */
+async function getProjectById(id, payload = {}) {
+    const targetId = id || payload.id;
+    if (!targetId) {
+        throw AppError.badRequest('Project Header ID is required');
+    }
+
+    const queryOptions = buildPrismaQueryOptions(payload);
+
     const project = await prisma.oPS_Project_Header.findUnique({
         where: { id: targetId },
-        include: defaultInclude,
+        ...queryOptions,
     });
 
     if (!project) {
@@ -365,25 +514,13 @@ async function searchProjects(payload = {}, user = {}) {
         ];
     }
 
+    const queryOptions = buildPrismaQueryOptions(payload);
+
     const [total, items] = await Promise.all([
         prisma.oPS_Project_Header.count({ where }),
         prisma.oPS_Project_Header.findMany({
             where,
-            include: {
-                company: { include: { client: true } },
-                city: true,
-                createdBy: { select: { id: true, name: true, email: true } },
-                workItemProjects: {
-                    include: {
-                        workGroup: { include: { itemWorkGroup: true } },
-                        workSubGroup: { include: { itemWorkSubGroup: true } },
-                        workItem: true,
-                        assignedUsers: {
-                            include: { assignedToUser: { select: { id: true, name: true } } },
-                        },
-                    },
-                },
-            },
+            ...queryOptions,
             skip,
             take: limitNum,
             orderBy: { createdAt: 'desc' },
