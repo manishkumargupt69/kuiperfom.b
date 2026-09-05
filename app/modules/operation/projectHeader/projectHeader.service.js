@@ -267,6 +267,18 @@ async function updateProject(id, payload, user = {}) {
 
     const workItemsArray = payload.workItemProjects || payload.items || payload.workItems;
     if (Array.isArray(workItemsArray)) {
+        const incomingIds = workItemsArray
+            .map(item => item && item.id)
+            .filter(Boolean);
+
+        // Delete items belonging to this project that are NOT present in the incoming payload
+        await prisma.oPS_WorkItem_Against_Project.deleteMany({
+            where: {
+                projectId: id,
+                ...(incomingIds.length > 0 ? { id: { notIn: incomingIds } } : {}),
+            },
+        });
+
         for (let i = 0; i < workItemsArray.length; i++) {
             const item = workItemsArray[i];
             if (!item || typeof item !== 'object') continue;
