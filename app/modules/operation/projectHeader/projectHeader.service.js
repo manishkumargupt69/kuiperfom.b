@@ -4,32 +4,52 @@ const AppError = require('../../../shared/errors/AppError');
 /**
  * Generate sequential Project Number (e.g. PRJ-20260905-0001)
  */
-async function generateProjectNumber() {
+async function generateProjectNumber(offset = 0) {
     if (!prisma.oPS_Project_Header) {
         throw AppError.internal("Prisma model 'oPS_Project_Header' is not initialized. Please stop server, run 'npx prisma generate', and restart backend.");
     }
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `PRJ-${todayStr}-`;
-    const count = await prisma.oPS_Project_Header.count({
+    const lastProject = await prisma.oPS_Project_Header.findFirst({
         where: { projectNumber: { startsWith: prefix } },
+        orderBy: { projectNumber: 'desc' },
+        select: { projectNumber: true },
     });
-    const nextSeq = String(count + 1).padStart(4, '0');
+
+    let lastSeq = 0;
+    if (lastProject && lastProject.projectNumber) {
+        const parts = lastProject.projectNumber.split('-');
+        const parsed = parseInt(parts[parts.length - 1], 10);
+        if (!isNaN(parsed)) lastSeq = parsed;
+    }
+
+    const nextSeq = String(lastSeq + 1 + offset).padStart(4, '0');
     return `${prefix}${nextSeq}`;
 }
 
 /**
  * Generate sequential Request Number for Work Item (e.g. WR-20260905-0001)
  */
-async function generateRequestNumber() {
+async function generateRequestNumber(offset = 0) {
     if (!prisma.oPS_WorkItem_Against_Project) {
         throw AppError.internal("Prisma model 'oPS_WorkItem_Against_Project' is not initialized. Please stop server, run 'npx prisma generate', and restart backend.");
     }
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `WR-${todayStr}-`;
-    const count = await prisma.oPS_WorkItem_Against_Project.count({
+    const lastItem = await prisma.oPS_WorkItem_Against_Project.findFirst({
         where: { requestNumber: { startsWith: prefix } },
+        orderBy: { requestNumber: 'desc' },
+        select: { requestNumber: true },
     });
-    const nextSeq = String(count + 1).padStart(4, '0');
+
+    let lastSeq = 0;
+    if (lastItem && lastItem.requestNumber) {
+        const parts = lastItem.requestNumber.split('-');
+        const parsed = parseInt(parts[parts.length - 1], 10);
+        if (!isNaN(parsed)) lastSeq = parsed;
+    }
+
+    const nextSeq = String(lastSeq + 1 + offset).padStart(4, '0');
     return `${prefix}${nextSeq}`;
 }
 
@@ -206,14 +226,15 @@ async function createProject(payload) {
     });
 
     if (Array.isArray(workItemsArray) && workItemsArray.length > 0) {
-        for (const item of workItemsArray) {
+        for (let i = 0; i < workItemsArray.length; i++) {
+            const item = workItemsArray[i];
             if (!item || typeof item !== 'object') continue;
             await addWorkItemToProject({
                 projectId: project.id,
                 clientId: resolvedClientId,
                 createdById,
                 ...item,
-            });
+            }, i);
         }
     }
 
@@ -383,7 +404,7 @@ async function searchProjects(payload = {}, user = {}) {
 /**
  * 6. Add Work Item under Project Header
  */
-async function addWorkItemToProject(payload) {
+async function addWorkItemToProject(payload, sequenceOffset = 0) {
     const {
         projectId,
         workGroupId,
@@ -401,7 +422,7 @@ async function addWorkItemToProject(payload) {
         throw AppError.notFound('Project Header not found');
     }
 
-    const requestNumber = await generateRequestNumber();
+    const requestNumber = await generateRequestNumber(sequenceOffset);
     const resolvedClientId = clientId || project.clientId || 1000;
 
     const workItemRecord = await prisma.oPS_WorkItem_Against_Project.create({
