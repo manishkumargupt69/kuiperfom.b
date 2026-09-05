@@ -5,6 +5,9 @@ const AppError = require('../../../shared/errors/AppError');
  * Generate sequential Project Number (e.g. PRJ-20260905-0001)
  */
 async function generateProjectNumber() {
+    if (!prisma.oPS_Project_Header) {
+        throw AppError.internal("Prisma model 'oPS_Project_Header' is not initialized. Please stop server, run 'npx prisma generate', and restart backend.");
+    }
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `PRJ-${todayStr}-`;
     const count = await prisma.oPS_Project_Header.count({
@@ -18,6 +21,9 @@ async function generateProjectNumber() {
  * Generate sequential Request Number for Work Item (e.g. WR-20260905-0001)
  */
 async function generateRequestNumber() {
+    if (!prisma.oPS_WorkItem_Against_Project) {
+        throw AppError.internal("Prisma model 'oPS_WorkItem_Against_Project' is not initialized. Please stop server, run 'npx prisma generate', and restart backend.");
+    }
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `WR-${todayStr}-`;
     const count = await prisma.oPS_WorkItem_Against_Project.count({
