@@ -94,8 +94,9 @@ async function createProject(payload) {
         status,
         remarks,
         createdById,
-        items,
     } = payload;
+
+    const workItemsArray = payload.workItemProjects || payload.items || payload.workItems || [];
 
     const projectNumber = await generateProjectNumber();
 
@@ -122,8 +123,9 @@ async function createProject(payload) {
         },
     });
 
-    if (Array.isArray(items) && items.length > 0) {
-        for (const item of items) {
+    if (Array.isArray(workItemsArray) && workItemsArray.length > 0) {
+        for (const item of workItemsArray) {
+            if (!item || typeof item !== 'object') continue;
             await addWorkItemToProject({
                 projectId: project.id,
                 clientId: resolvedClientId,
@@ -317,8 +319,12 @@ async function addWorkItemToProject(payload) {
         },
     });
 
-    if (Array.isArray(assignedUserIds) && assignedUserIds.length > 0) {
-        await assignUsersToWorkItem(workItemRecord.id, assignedUserIds, createdById);
+    const userIdsToAssign = Array.isArray(assignedUserIds)
+        ? assignedUserIds.filter(Boolean)
+        : (typeof assignedUserIds === 'string' && assignedUserIds.trim() ? [assignedUserIds.trim()] : []);
+
+    if (userIdsToAssign.length > 0) {
+        await assignUsersToWorkItem(workItemRecord.id, userIdsToAssign, createdById);
     }
 
     return workItemRecord;
