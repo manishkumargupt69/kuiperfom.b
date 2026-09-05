@@ -102,6 +102,15 @@ async function getRelatedModelName(modelName, relationField) {
     return field.type;
 }
 
-module.exports = { loadModels, getModelFieldsWithTypes, getModelFieldNames, getRelationType, getRelatedModelName };
+async function getRelationFromFields(modelName, relationField) {
+    const modelMap = await loadModels();
+    const model = modelMap.get(modelName);
+    if (!model) return [];
 
+    const field = model.fields.find(f => f.name === relationField);
+    if (!field || !field.relationFromFields) return [];
 
+    return field.relationFromFields;
+}
+
+module.exports = { loadModels, getModelFieldsWithTypes, getModelFieldNames, getRelationType, getRelatedModelName, getRelationFromFields };

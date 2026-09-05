@@ -1,5 +1,5 @@
 const prisma = require('../prisma/prisma');
-const { getModelFieldsWithTypes , getModelFieldNames, getRelationType  , getRelatedModelName } = require('./dmmfHelper');
+const { getModelFieldsWithTypes, getModelFieldNames, getRelationType, getRelatedModelName, getRelationFromFields } = require('./dmmfHelper');
 const { getLabel, resolveLang, Label } = require('../../../labels/label');
 const commonUtil = require("./commonUtil");
 const commonErrorHandler = require('../errors/commonErrorHandler');
@@ -244,6 +244,10 @@ const sanitizeSelectForModel = async (modelName, select) => {
     const validFields = new Set(await getModelFieldNames(modelName));
     const sanitized = {};
 
+    if (validFields.has('id')) {
+        sanitized.id = true;
+    }
+
     for (const [fieldName, fieldValue] of Object.entries(select)) {
         if (!validFields.has(fieldName)) continue;
 
@@ -251,6 +255,13 @@ const sanitizeSelectForModel = async (modelName, select) => {
         if (!relatedModelName) {
             sanitized[fieldName] = fieldValue;
             continue;
+        }
+
+        const fromFields = await getRelationFromFields(modelName, fieldName);
+        if (Array.isArray(fromFields) && fromFields.length > 0) {
+            fromFields.forEach(fk => {
+                if (validFields.has(fk)) sanitized[fk] = true;
+            });
         }
 
         if (fieldValue === true) {
