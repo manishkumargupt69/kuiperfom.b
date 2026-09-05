@@ -230,14 +230,26 @@ async function searchProjects(payload = {}, user = {}) {
 
     const where = {};
     if (user.role !== 'Super Admin' && user.clientId) {
-        where.clientId = user.clientId;
+        where.clientId = Array.isArray(user.clientId) ? { in: user.clientId } : user.clientId;
     }
-    if (companyId) where.companyId = companyId;
+
+    if (companyId !== undefined && companyId !== null) {
+        if (Array.isArray(companyId)) {
+            const validIds = companyId.map(id => (id ? String(id).trim() : '')).filter(Boolean);
+            if (validIds.length > 0) {
+                where.companyId = { in: validIds };
+            }
+        } else if (companyId) {
+            where.companyId = String(companyId).trim();
+        }
+    }
+
     if (status) where.status = status;
     if (search) {
         where.OR = [
             { projectName: { contains: search, mode: 'insensitive' } },
             { projectNumber: { contains: search, mode: 'insensitive' } },
+            { remarks: { contains: search, mode: 'insensitive' } },
         ];
     }
 
@@ -252,6 +264,7 @@ async function searchProjects(payload = {}, user = {}) {
                 workItemProjects: {
                     include: {
                         workGroup: { include: { itemWorkGroup: true } },
+                        workSubGroup: { include: { itemWorkSubGroup: true } },
                         workItem: true,
                         assignedUsers: {
                             include: { assignedToUser: { select: { id: true, name: true } } },
@@ -266,12 +279,12 @@ async function searchProjects(payload = {}, user = {}) {
     ]);
 
     return {
-        data: items.map(formatProjectHeader),
-        meta: {
-            total,
-            page: pageNum,
-            limit: limitNum,
+        message: 'Data loaded',
+        data: {
+            data: items.map(formatProjectHeader),
+            totalRecords: total,
             totalPages: Math.ceil(total / limitNum),
+            currentPage: pageNum,
         },
     };
 }
