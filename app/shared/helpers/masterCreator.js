@@ -860,6 +860,23 @@ const fetchById = ({ table }) => {
             const translated = await getTranslatedFields({ table, entityId: data.id, languageCode: resolveLang(req) });
             Object.assign(data, translated);
 
+            if (data) {
+                if (table === 'MST_FLT_Item_Work_Group') {
+                    const val = data.itemWorkGroupName || data.itemWorkGroup?.codeValue || data.name || null;
+                    data.itemWorkGroupName = val;
+                    data.name = val;
+                } else if (table === 'MST_FLT_Item_Work_Sub_Group') {
+                    const subVal = data.itemWorkSubGroupName || data.itemWorkSubGroup?.codeValue || data.name || null;
+                    data.itemWorkSubGroupName = subVal;
+                    data.name = subVal;
+                    if (data.itemWorkGroupMaster) {
+                        const grpVal = data.itemWorkGroupMaster.itemWorkGroupName || data.itemWorkGroupMaster.itemWorkGroup?.codeValue || data.itemWorkGroupMaster.name || null;
+                        data.itemWorkGroupMaster.itemWorkGroupName = grpVal;
+                        data.itemWorkGroupMaster.name = grpVal;
+                    }
+                }
+            }
+
             return { message:"Data Get Successfully", data:{ data } };
         } catch (error) {
             const lang = resolveLang(req);
@@ -1116,6 +1133,27 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
                         if (translated) item[field] = translated;
                     });
                 });
+            }
+
+            if (Array.isArray(data) && data.length > 0) {
+                if (table === 'MST_FLT_Item_Work_Group') {
+                    data.forEach(item => {
+                        const val = item.itemWorkGroupName || item.itemWorkGroup?.codeValue || item.name || null;
+                        item.itemWorkGroupName = val;
+                        item.name = val;
+                    });
+                } else if (table === 'MST_FLT_Item_Work_Sub_Group') {
+                    data.forEach(item => {
+                        const subVal = item.itemWorkSubGroupName || item.itemWorkSubGroup?.codeValue || item.name || null;
+                        item.itemWorkSubGroupName = subVal;
+                        item.name = subVal;
+                        if (item.itemWorkGroupMaster) {
+                            const grpVal = item.itemWorkGroupMaster.itemWorkGroupName || item.itemWorkGroupMaster.itemWorkGroup?.codeValue || item.itemWorkGroupMaster.name || null;
+                            item.itemWorkGroupMaster.itemWorkGroupName = grpVal;
+                            item.itemWorkGroupMaster.name = grpVal;
+                        }
+                    });
+                }
             }
 
             if (Excel) return exportTableReport({ format: 'excel', data, req, table });

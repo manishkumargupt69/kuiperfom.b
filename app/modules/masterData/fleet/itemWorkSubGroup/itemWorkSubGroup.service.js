@@ -26,12 +26,13 @@ async function ensureQuickCodeExists(tx, itemWorkSubGroupId) {
             id: itemWorkSubGroupId,
             deleted: false,
         },
-        select: { id: true },
+        select: { id: true, codeValue: true },
     });
 
     if (!quickCode) {
         throw AppError.notFound("Item work sub group quick code not found");
     }
+    return quickCode;
 }
 
 async function ensureItemWorkSubGroupIsUnique(tx, body, excludeId = null) {
@@ -55,8 +56,12 @@ itemWorkSubGroupService.addItemWorkSubGroup = async (body) => {
     try {
         return await prisma.$transaction(async (tx) => {
             await ensureParentItemWorkGroup(tx, body);
-            await ensureQuickCodeExists(tx, body.itemWorkSubGroupId);
+            const quickCode = await ensureQuickCodeExists(tx, body.itemWorkSubGroupId);
             await ensureItemWorkSubGroupIsUnique(tx, body);
+
+            if (!body.itemWorkSubGroupName && quickCode?.codeValue) {
+                body.itemWorkSubGroupName = quickCode.codeValue;
+            }
 
             const createdItemWorkSubGroup = await tx.MST_FLT_Item_Work_Sub_Group.create({
                 data: body,
@@ -96,8 +101,12 @@ itemWorkSubGroupService.updateItemWorkSubGroup = async (id, body) => {
 
             const effectiveData = { ...existingItemWorkSubGroup, ...body };
             await ensureParentItemWorkGroup(tx, effectiveData);
-            await ensureQuickCodeExists(tx, effectiveData.itemWorkSubGroupId);
+            const quickCode = await ensureQuickCodeExists(tx, effectiveData.itemWorkSubGroupId);
             await ensureItemWorkSubGroupIsUnique(tx, effectiveData, id);
+
+            if (!body.itemWorkSubGroupName && (quickCode?.codeValue || existingItemWorkSubGroup.itemWorkSubGroup?.codeValue)) {
+                body.itemWorkSubGroupName = quickCode?.codeValue || existingItemWorkSubGroup.itemWorkSubGroup?.codeValue;
+            }
 
             const updatedItemWorkSubGroup = await tx.MST_FLT_Item_Work_Sub_Group.update({
                 where: { id },

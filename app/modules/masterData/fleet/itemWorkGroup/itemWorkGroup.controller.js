@@ -20,6 +20,9 @@ router.post("/search-itemWorkGroup", (req, res, next) => {
     req.body = req.body || {};
     req.body.filters = req.body.filters || {};
     req.body.filters.deleted = false;
+    if (!req.body.include && !req.body.select) {
+        req.body.include = { itemWorkGroup: true };
+    }
     if (req.user.role !== "Super Admin") {
         req.body.clientId = [req.user.clientId , 1000];
         req.body.companyId = [req.headers['company'] ,""];
@@ -32,6 +35,9 @@ router.post("/details-itemWorkGroup/:id", (req, res, next) => {
     req.body = req.body || {};
     req.body.filters = req.body.filters || {};
     req.body.filters.deleted = false;
+    if (!req.body.include && !req.body.select) {
+        req.body.include = { itemWorkGroup: true };
+    }
 
     if (req.user.role !== "Super Admin") {
         req.body.clientId = [req.user.clientId , 1000];

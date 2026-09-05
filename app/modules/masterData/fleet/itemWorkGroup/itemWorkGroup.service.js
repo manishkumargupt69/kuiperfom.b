@@ -26,19 +26,24 @@ async function ensureQuickCodeExists(tx, itemWorkGroupId) {
             id: itemWorkGroupId,
             deleted: false,
         },
-        select: { id: true },
+        select: { id: true, codeValue: true },
     });
 
     if (!quickCode) {
         throw AppError.notFound("Item work group quick code not found");
     }
+    return quickCode;
 }
 
 itemWorkGroupService.addItemWorkGroup = async (body) => {
     try {
         return await prisma.$transaction(async (tx) => {
-            await ensureQuickCodeExists(tx, body.itemWorkGroupId);
+            const quickCode = await ensureQuickCodeExists(tx, body.itemWorkGroupId);
             await ensureItemWorkGroupIsUnique(tx, body);
+
+            if (!body.itemWorkGroupName && quickCode?.codeValue) {
+                body.itemWorkGroupName = quickCode.codeValue;
+            }
 
             const createdItemWorkGroup = await tx.MST_FLT_Item_Work_Group.create({
                 data: body,
@@ -74,8 +79,12 @@ itemWorkGroupService.updateItemWorkGroup = async (id, body) => {
             }
 
             const effectiveData = { ...existingItemWorkGroup, ...body };
-            await ensureQuickCodeExists(tx, effectiveData.itemWorkGroupId);
+            const quickCode = await ensureQuickCodeExists(tx, effectiveData.itemWorkGroupId);
             await ensureItemWorkGroupIsUnique(tx, effectiveData, id);
+
+            if (!body.itemWorkGroupName && (quickCode?.codeValue || existingItemWorkGroup.itemWorkGroup?.codeValue)) {
+                body.itemWorkGroupName = quickCode?.codeValue || existingItemWorkGroup.itemWorkGroup?.codeValue;
+            }
 
             const updatedItemWorkGroup = await tx.MST_FLT_Item_Work_Group.update({
                 where: { id },
