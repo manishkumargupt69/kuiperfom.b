@@ -241,7 +241,10 @@ const formatAndCleanRecord = (data) => {
         cleaned.workGroup.itemWorkGroupName = grpVal;
         cleaned.workGroup.name = grpVal;
 
-        if (cleaned.workGroup.itemWorkGroup) {
+        if (cleaned.workGroup._autoInjectedItemWorkGroup) {
+            delete cleaned.workGroup.itemWorkGroup;
+            delete cleaned.workGroup._autoInjectedItemWorkGroup;
+        } else if (cleaned.workGroup.itemWorkGroup) {
             cleaned.workGroup.itemWorkGroup = cleanObjectFields(cleaned.workGroup.itemWorkGroup, [
                 'clientId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt', 'companyId', 'deletedBy', 'deletedAt', 'deleted', 'isActive', 'codeType', 'moduleName'
             ]);
@@ -258,7 +261,10 @@ const formatAndCleanRecord = (data) => {
         cleaned.workSubGroup.itemWorkSubGroupName = subVal;
         cleaned.workSubGroup.name = subVal;
 
-        if (cleaned.workSubGroup.itemWorkSubGroup) {
+        if (cleaned.workSubGroup._autoInjectedItemWorkSubGroup) {
+            delete cleaned.workSubGroup.itemWorkSubGroup;
+            delete cleaned.workSubGroup._autoInjectedItemWorkSubGroup;
+        } else if (cleaned.workSubGroup.itemWorkSubGroup) {
             cleaned.workSubGroup.itemWorkSubGroup = cleanObjectFields(cleaned.workSubGroup.itemWorkSubGroup, [
                 'clientId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt', 'companyId', 'deletedBy', 'deletedAt', 'deleted', 'isActive', 'codeType', 'moduleName'
             ]);
@@ -332,7 +338,35 @@ const sanitizeNestedRelationArgs = async (relatedModelName, relationArgs) => {
         return relationArgs;
     }
 
-    const sanitized = { ...relationArgs };
+    let sanitized = { ...relationArgs };
+
+    if (relatedModelName === 'MST_FLT_Item_Work_Group') {
+        if (sanitized.select && typeof sanitized.select === 'object' && !Array.isArray(sanitized.select)) {
+            sanitized.select.itemWorkGroupName = true;
+            if (!sanitized.select.itemWorkGroup) {
+                sanitized.select.itemWorkGroup = { select: { id: true, codeValue: true, name: true } };
+                sanitized.select._autoInjectedItemWorkGroup = true;
+            }
+        } else if (sanitized.include && typeof sanitized.include === 'object' && !Array.isArray(sanitized.include)) {
+            if (!sanitized.include.itemWorkGroup) {
+                sanitized.include.itemWorkGroup = true;
+            }
+        }
+    }
+
+    if (relatedModelName === 'MST_FLT_Item_Work_Sub_Group') {
+        if (sanitized.select && typeof sanitized.select === 'object' && !Array.isArray(sanitized.select)) {
+            sanitized.select.itemWorkSubGroupName = true;
+            if (!sanitized.select.itemWorkSubGroup) {
+                sanitized.select.itemWorkSubGroup = { select: { id: true, codeValue: true, name: true } };
+                sanitized.select._autoInjectedItemWorkSubGroup = true;
+            }
+        } else if (sanitized.include && typeof sanitized.include === 'object' && !Array.isArray(sanitized.include)) {
+            if (!sanitized.include.itemWorkSubGroup) {
+                sanitized.include.itemWorkSubGroup = true;
+            }
+        }
+    }
 
     if (relationArgs.select && typeof relationArgs.select === 'object' && !Array.isArray(relationArgs.select)) {
         sanitized.select = await sanitizeSelectForModel(relatedModelName, relationArgs.select);
@@ -368,7 +402,13 @@ const sanitizeIncludeForModel = async (modelName, include) => {
         if (!relatedModelName) continue;
 
         if (fieldValue === true) {
-            sanitized[fieldName] = true;
+            if (relatedModelName === 'MST_FLT_Item_Work_Group') {
+                sanitized[fieldName] = { include: { itemWorkGroup: true } };
+            } else if (relatedModelName === 'MST_FLT_Item_Work_Sub_Group') {
+                sanitized[fieldName] = { include: { itemWorkSubGroup: true } };
+            } else {
+                sanitized[fieldName] = true;
+            }
             continue;
         }
 
@@ -412,7 +452,13 @@ const sanitizeSelectForModel = async (modelName, select) => {
         }
 
         if (fieldValue === true) {
-            sanitized[fieldName] = true;
+            if (relatedModelName === 'MST_FLT_Item_Work_Group') {
+                sanitized[fieldName] = { select: { id: true, itemWorkGroupName: true, itemWorkGroup: { select: { id: true, codeValue: true, name: true } } } };
+            } else if (relatedModelName === 'MST_FLT_Item_Work_Sub_Group') {
+                sanitized[fieldName] = { select: { id: true, itemWorkSubGroupName: true, itemWorkSubGroup: { select: { id: true, codeValue: true, name: true } } } };
+            } else {
+                sanitized[fieldName] = true;
+            }
             continue;
         }
 
@@ -426,6 +472,7 @@ const sanitizeSelectForModel = async (modelName, select) => {
 
     return sanitized;
 };
+
 
 const getTranslatedFields = async ({ table, entityId, languageCode }) => {
     if (!languageCode || languageCode === 'en') return {};
