@@ -510,17 +510,6 @@ router.post('/create-project-jobsheet', requestHandler(async (req) => {
  *     responses:
  *       200:
  *         description: Dashboard work projects retrieved successfully
- *
- * /work-request/dashboard:
- *   post:
- *     summary: 4.2 Dashboard Projects Alias (POST API)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *     responses:
- *       200:
- *         description: Dashboard work projects retrieved successfully
  */
 const handleDashboard = async (req) => {
     return workRequestService.getDashboardProjects(req.user, { ...req.query, ...req.body });
@@ -563,17 +552,6 @@ router.get(['/dashboard-projects', '/dashboard', '/user-dashboard'], requestHand
  *     responses:
  *       200:
  *         description: Project work groups retrieved successfully
- *
- * /work-request/project-workgroups:
- *   put:
- *     summary: 4.3 Work Group Assigned Display Alias (PUT API)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *     responses:
- *       200:
- *         description: Project work groups retrieved successfully
  */
 const handleProjectWorkGroups = async (req) => {
     const projectId = req.params.projectId
@@ -591,5 +569,6 @@ router.post(['/project-workgroups/:projectId?', '/project-workgroups', '/workgro
 router.get(['/project-workgroups/:projectId?', '/project-workgroups', '/workgroups-assigned/:projectId?', '/workgroups-assigned'], requestHandler(handleProjectWorkGroups));
 
 module.exports = router;
+
 
 
