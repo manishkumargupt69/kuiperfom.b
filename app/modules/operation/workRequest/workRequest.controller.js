@@ -70,7 +70,7 @@ const {
  *             type: string
  *         status:
  *           type: string
- *           enum: [PENDING, STARTED, HOLD, COMPLETED]
+ *           enum: [PENDING, STARTED, HOLD, RESUME, COMPLETED]
  *         progressPercent:
  *           type: number
  *         remarks:

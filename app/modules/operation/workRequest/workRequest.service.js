@@ -493,6 +493,22 @@ async function updateWorkItemStatus(id, payload) {
         throw AppError.notFound('Work Request not found');
     }
 
+    const currentStatus = (existing.status || 'PENDING').toUpperCase();
+
+    // Validation rules for status transitions
+    if (actionType === 'START' && currentStatus !== 'PENDING') {
+        throw AppError.badRequest(`Work request can only be started when status is PENDING (current status is '${existing.status}')`);
+    }
+    if (actionType === 'HOLD' && !['STARTED', 'RESUME', 'RESUMED'].includes(currentStatus)) {
+        throw AppError.badRequest(`Work request can only be put on hold when status is STARTED or RESUME (current status is '${existing.status}')`);
+    }
+    if (actionType === 'RESUME' && currentStatus !== 'HOLD') {
+        throw AppError.badRequest(`Work request can only be resumed when status is HOLD (current status is '${existing.status}')`);
+    }
+    if (actionType === 'COMPLETE' && !['STARTED', 'RESUME', 'RESUMED'].includes(currentStatus)) {
+        throw AppError.badRequest(`Work request can only be completed when status is STARTED or RESUME (current status is '${existing.status}')`);
+    }
+
     const newProgress = progressPercent !== undefined ? parseFloat(progressPercent) : existing.progressPercent;
 
     const updated = await prisma.oPS_WorkItem_Against_Project.update({
@@ -536,7 +552,7 @@ async function updateWorkItemStatus(id, payload) {
 
 const startWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...payload, actionType: 'START', status: 'STARTED' });
 const holdWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...payload, actionType: 'HOLD', status: 'HOLD' });
-const resumeWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...payload, actionType: 'RESUME', status: 'STARTED' });
+const resumeWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...payload, actionType: 'RESUME', status: 'RESUME' });
 const completeWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...payload, actionType: 'COMPLETE', status: 'COMPLETED', progressPercent: 100.0 });
 
 /**
