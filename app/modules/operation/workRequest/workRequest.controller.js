@@ -78,11 +78,9 @@ const {
  *
  *     WorkRequestAssignPayload:
  *       type: object
+ *       required:
+ *         - assignedUserIds
  *       properties:
- *         id:
- *           type: string
- *           description: Row ID of OPS_WorkItem_Against_Project (Optional if passed in URL path or Header)
- *           example: "7e7be9fb-abbf-44b6-b1e5-974b03582887"
  *         assignedUserIds:
  *           type: array
  *           items:
@@ -201,7 +199,7 @@ router.put(['/update/:id', '/update-work-request/:id', '/edit-work-request/:id']
  * @swagger
  * /work-request/assign/{id}:
  *   put:
- *     summary: 3.6 Assign Users to Work Request Row (Accepts Row ID in URL path parameter, Header 'id', or Body 'id')
+ *     summary: 3.6 Assign Users to Work Request Row by ID
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
@@ -209,16 +207,10 @@ router.put(['/update/:id', '/update-work-request/:id', '/edit-work-request/:id']
  *     parameters:
  *       - name: id
  *         in: path
- *         required: false
+ *         required: true
  *         schema:
  *           type: string
- *         description: Row ID of OPS_WorkItem_Against_Project (Optional if passed in Header 'id' or Body)
- *       - name: id
- *         in: header
- *         required: false
- *         schema:
- *           type: string
- *         description: Row ID of OPS_WorkItem_Against_Project passed via HTTP Header
+ *         description: Row ID of OPS_WorkItem_Against_Project
  *     requestBody:
  *       required: true
  *       content:
@@ -229,6 +221,7 @@ router.put(['/update/:id', '/update-work-request/:id', '/edit-work-request/:id']
  *       200:
  *         description: Users assigned successfully to work request
  */
+
 const handleAssignWorkRequest = async (req) => {
     const targetId = req.params.id
         || req.headers?.id
@@ -534,21 +527,6 @@ router.get(['/dashboard-projects', '/dashboard', '/user-dashboard'], requestHand
  *         schema:
  *           type: string
  *         description: Project ID of the selected project
- *       - name: projectId
- *         in: header
- *         required: false
- *         schema:
- *           type: string
- *         description: Project ID passed via HTTP Header (Fallback)
- *     requestBody:
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               projectId:
- *                 type: string
- *                 example: "7e7be9fb-abbf-44b6-b1e5-974b03582887"
  *     responses:
  *       200:
  *         description: Project work groups retrieved successfully
