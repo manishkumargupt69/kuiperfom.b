@@ -69,12 +69,14 @@ runTest('Auth, User, Work Request, Incident & Incident Master Type modules load 
     assert.ok(incidentSubTypeController, 'incidentSubTypeController should be loaded');
 });
 
-// Test 4: Check 4.2 Dashboard & 4.3 Work Group Assigned functions in workRequestService
-runTest('workRequestService exports getDashboardProjects (4.2) and getProjectWorkGroups (4.3)', () => {
+// Test 4: Check 4.2 Dashboard, 4.3 Work Group Assigned & assignWorkRequest functions in workRequestService
+runTest('workRequestService exports assignWorkRequest, getDashboardProjects (4.2) and getProjectWorkGroups (4.3)', () => {
     const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
+    assert.strictEqual(typeof workRequestService.assignWorkRequest, 'function', 'assignWorkRequest should be a function');
     assert.strictEqual(typeof workRequestService.getDashboardProjects, 'function', 'getDashboardProjects should be a function');
     assert.strictEqual(typeof workRequestService.getProjectWorkGroups, 'function', 'getProjectWorkGroups should be a function');
 });
+
 
 // Test 5: Check ProjectHeader Controller & Service
 runTest('projectHeaderController and projectHeaderService load without errors and export expected CRUD & Action functions', () => {

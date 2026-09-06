@@ -8,21 +8,53 @@ const GCSUploader = require('../../../shared/files/GCSUploader');
 const {
     fetchAllData,
     fetchById,
-} = require('../../../shared/helpers/masterCreator')({ table: 'OPS_Work_Request' });
+} = require('../../../shared/helpers/masterCreator')({ table: 'OPS_WorkItem_Against_Project' });
 
 /**
  * @swagger
  * components:
  *   schemas:
- *     WorkRequest:
+ *     WorkRequestCreatePayload:
+ *       type: object
+ *       required:
+ *         - projectId
+ *         - workGroupId
+ *         - workSubGroupId
+ *         - workItemId
+ *       properties:
+ *         projectId:
+ *           type: string
+ *           description: ID of selected Project
+ *           example: "7e7be9fb-abbf-44b6-b1e5-974b03582887"
+ *         workGroupId:
+ *           type: string
+ *           description: ID of selected Work Group
+ *           example: "114d7d66-8ae5-4c50-bd1c-2f15cbda8b49"
+ *         workSubGroupId:
+ *           type: string
+ *           description: ID of selected Work Sub Group
+ *           example: "44377ac6-9a61-46f2-8403-ead8a9afbc4b"
+ *         workItemId:
+ *           type: string
+ *           description: ID of selected Work Item
+ *           example: "c794be45-ce69-40c3-a0a8-1eb54173699a"
+ *         targetCompletionDate:
+ *           type: string
+ *           format: date-time
+ *         assignedUserIds:
+ *           type: array
+ *           items:
+ *             type: string
+ *           example: ["b48ad564-496c-4bfb-b297-9cfe6618b6c5"]
+ *         remarks:
+ *           type: string
+ *           example: "Repair equipment on site"
+ *
+ *     WorkRequestUpdatePayload:
  *       type: object
  *       properties:
- *         id:
+ *         projectId:
  *           type: string
- *           format: uuid
- *         requestNumber:
- *           type: string
- *           example: "WR-20260824-0001"
  *         workGroupId:
  *           type: string
  *         workSubGroupId:
@@ -32,8 +64,10 @@ const {
  *         targetCompletionDate:
  *           type: string
  *           format: date-time
- *         assignedToUserId:
- *           type: string
+ *         assignedUserIds:
+ *           type: array
+ *           items:
+ *             type: string
  *         status:
  *           type: string
  *           enum: [PENDING, STARTED, HOLD, COMPLETED]
@@ -41,336 +75,34 @@ const {
  *           type: number
  *         remarks:
  *           type: string
- *         mediaUrls:
+ *
+ *     WorkRequestAssignPayload:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           description: Row ID of OPS_WorkItem_Against_Project (Optional if passed in URL path or Header)
+ *           example: "7e7be9fb-abbf-44b6-b1e5-974b03582887"
+ *         assignedUserIds:
  *           type: array
  *           items:
  *             type: string
- *         voiceNoteUrl:
- *           type: string
- *       example:
- *         id: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
- *         requestNumber: "WR-20260824-0001"
- *         status: "PENDING"
- *         progressPercent: 0.0
- *         remarks: "Initial work request"
- *
- *     WorkRequestCreate:
- *       type: object
- *       required:
- *         - workGroupId
- *       properties:
- *         workGroupId:
- *           type: string
- *           description: ID of selected Work Group
- *         workSubGroupId:
- *           type: string
- *           description: ID of selected Work Sub Group
- *         workItemId:
- *           type: string
- *           description: ID of selected Work Item
- *         targetCompletionDate:
- *           type: string
- *           format: date-time
- *           description: Target completion date
+ *           description: Array of User IDs to assign
+ *           example: ["b48ad564-496c-4bfb-b297-9cfe6618b6c5"]
  *         assignedToUserId:
  *           type: string
- *           description: User ID to assign work request to
+ *           description: Single User ID to assign (Alternative to assignedUserIds)
+ *           example: "b48ad564-496c-4bfb-b297-9cfe6618b6c5"
  *         remarks:
  *           type: string
- *           description: Remarks or description
- *       example:
- *         workGroupId: "wg-uuid-123"
- *         workSubGroupId: "wsg-uuid-456"
- *         workItemId: "wi-uuid-789"
- *         targetCompletionDate: "2026-08-30T18:00:00Z"
- *         assignedToUserId: "user-uuid-101"
- *         remarks: "Repair HVAC in block B"
- *
- *     WorkRequestUpdate:
- *       type: object
- *       properties:
- *         workGroupId:
- *           type: string
- *         workSubGroupId:
- *           type: string
- *         workItemId:
- *           type: string
- *         targetCompletionDate:
- *           type: string
- *           format: date-time
- *         assignedToUserId:
- *           type: string
- *         remarks:
- *           type: string
- *       example:
- *         targetCompletionDate: "2026-09-05T18:00:00Z"
- *         assignedToUserId: "user-uuid-102"
- *         remarks: "Updated target date and assigned user"
+ *           example: "Assigned technician for repairs"
  */
 
 /**
  * @swagger
  * tags:
  *   - name: WorkRequest
- *     description: 3.6 Create/View & 4.2 Work Assigned Management APIs
- */
-
-/**
- * @swagger
- * /workRequest/search-work-request:
- *   post:
- *     summary: Search work requests (Fetch All Data)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *       - BranchHeader: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               page:
- *                 type: integer
- *                 example: 1
- *               limit:
- *                 type: integer
- *                 example: 50
- *               search:
- *                 type: object
- *                 example:
- *                   requestNumber: "WR"
- *               filters:
- *                 type: object
- *                 example:
- *                   assignedToUserId: "user-uuid-101"
- *                   status: "STARTED"
- *     responses:
- *       200:
- *         description: List of work requests
- *
- * /workRequest/details-work-request/{id}:
- *   post:
- *     summary: Get work request by ID (Fetch By ID)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *       - BranchHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Work request details
- *
- * /workRequest/add-work-request:
- *   post:
- *     summary: 3.6 Create Work Request
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *       - BranchHeader: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/WorkRequestCreate'
- *     responses:
- *       201:
- *         description: Work request created successfully
- *
- * /workRequest/update-work-request/{id}:
- *   put:
- *     summary: Edit Work Request by ID
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *       - BranchHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/WorkRequestUpdate'
- *     responses:
- *       200:
- *         description: Work request updated successfully
- *
- * /workRequest/action-start/{id}:
- *   put:
- *     summary: Action Button - Start Work Request (Status -> STARTED)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               remarks:
- *                 type: string
- *                 example: "Started work on site"
- *               progressPercent:
- *                 type: number
- *                 example: 25.0
- *               files:
- *                 type: array
- *                 items:
- *                   type: string
- *                   format: binary
- *                 description: Upload photo, video, or voice note file(s)
- *     responses:
- *       200:
- *         description: Work request marked as STARTED
- *
- * /workRequest/action-hold/{id}:
- *   put:
- *     summary: Action Button - Hold Work Request (Status -> HOLD)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               remarks:
- *                 type: string
- *                 example: "Waiting for spare parts"
- *               progressPercent:
- *                 type: number
- *                 example: 50.0
- *               files:
- *                 type: array
- *                 items:
- *                   type: string
- *                   format: binary
- *     responses:
- *       200:
- *         description: Work request marked as HOLD
- *
- * /workRequest/action-resume/{id}:
- *   put:
- *     summary: Action Button - Resume Work Request (Status -> STARTED)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               remarks:
- *                 type: string
- *                 example: "Resuming work"
- *               progressPercent:
- *                 type: number
- *                 example: 50.0
- *               files:
- *                 type: array
- *                 items:
- *                   type: string
- *                   format: binary
- *     responses:
- *       200:
- *         description: Work request resumed successfully
- *
- * /workRequest/action-complete/{id}:
- *   put:
- *     summary: Action Button - Complete Work Request (Status -> COMPLETED)
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               remarks:
- *                 type: string
- *                 example: "Work completed successfully"
- *               files:
- *                 type: array
- *                 items:
- *                   type: string
- *                   format: binary
- *     responses:
- *       200:
- *         description: Work request marked as COMPLETED
- *
- * /workRequest/history-work-request/{id}:
- *   get:
- *     summary: View History Timeline for Work Request
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
- *       - BranchHeader: []
- *     parameters:
- *       - name: id
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Work request history timeline
+ *     description: 3.6 Create / View and Assign Work Request APIs (OPS_WorkItem_Against_Project)
  */
 
 router.all('*', authService.validate);
@@ -400,41 +132,242 @@ const extractUploadedFilesAndUrls = async (req) => {
     return { voiceNoteUrl, mediaUrls: [...new Set(mediaUrls)] };
 };
 
-router.post('/search-work-request', (req, res, next) => {
-    if (req.user.role !== "Super Admin") {
-        req.body.clientId = req.user.clientId;
-        req.body.companyId = req.headers['company'];
-    }
-    return requestHandler(fetchAllData)(req, res, next);
-});
-
-router.post('/details-work-request/:id', (req, res, next) => {
-    if (req.user.role !== "Super Admin") {
-        req.body.clientId = req.user.clientId;
-        req.body.companyId = req.headers['company'];
-    }
-    return requestHandler(fetchById)(req, res, next);
-});
-
-router.post('/add-work-request', requestHandler(async (req) => {
+/**
+ * @swagger
+ * /work-request/create:
+ *   post:
+ *     summary: 3.6 Create Work Request (with Project Selection, Work Group, Sub Group, Work Item & User Assignment)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/WorkRequestCreatePayload'
+ *     responses:
+ *       201:
+ *         description: Work request created successfully
+ */
+const handleCreateWorkRequest = async (req) => {
     const payload = {
         ...req.body,
         createdById: req.user?.id,
-        companyId: req.headers['company'] || req.user?.companyId,
         clientId: req.user?.clientId,
     };
     return workRequestService.createWorkRequest(payload);
-}));
+};
 
-router.put('/update-work-request/:id', requestHandler(async (req) => {
+router.post(['/create', '/add-work-request', '/create-work-request'], requestHandler(handleCreateWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/update/{id}:
+ *   put:
+ *     summary: Edit / Update Work Request by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/WorkRequestUpdatePayload'
+ *     responses:
+ *       200:
+ *         description: Work request updated successfully
+ */
+const handleUpdateWorkRequest = async (req) => {
     const payload = {
         ...req.body,
         actionById: req.user?.id,
     };
     return workRequestService.updateWorkRequest(req.params.id, payload);
+};
+
+router.put(['/update/:id', '/update-work-request/:id', '/edit-work-request/:id'], requestHandler(handleUpdateWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/assign/{id}:
+ *   put:
+ *     summary: 3.6 Assign Users to Work Request Row (Accepts Row ID in URL path parameter, Header 'id', or Body 'id')
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Row ID of OPS_WorkItem_Against_Project (Optional if passed in Header 'id' or Body)
+ *       - name: id
+ *         in: header
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Row ID of OPS_WorkItem_Against_Project passed via HTTP Header
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/WorkRequestAssignPayload'
+ *     responses:
+ *       200:
+ *         description: Users assigned successfully to work request
+ */
+const handleAssignWorkRequest = async (req) => {
+    const targetId = req.params.id
+        || req.headers?.id
+        || req.headers?.['row-id']
+        || req.headers?.['row_id']
+        || req.headers?.['work-request-id']
+        || req.headers?.['work-item-id']
+        || req.body?.id
+        || req.body?.workItemAgainstProjectId;
+
+    const payload = {
+        ...req.body,
+        actionById: req.user?.id,
+    };
+    return workRequestService.assignWorkRequest(targetId, payload);
+};
+
+router.put(['/assign/:id?', '/assign-work-request/:id?', '/assign-user/:id?', '/assign'], requestHandler(handleAssignWorkRequest));
+router.post(['/assign/:id?', '/assign-work-request/:id?', '/assign-user/:id?', '/assign'], requestHandler(handleAssignWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/delete/{id}:
+ *   delete:
+ *     summary: Delete Work Request by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Work request deleted successfully
+ */
+router.delete(['/delete/:id', '/delete-work-request/:id'], requestHandler(async (req) => {
+    return workRequestService.deleteWorkRequest(req.params.id);
 }));
 
-router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+/**
+ * @swagger
+ * /work-request/search:
+ *   post:
+ *     summary: Search / List Work Requests
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     responses:
+ *       200:
+ *         description: List of work requests with pagination
+ */
+const handleSearchWorkRequest = (req, res, next) => {
+    req.body = req.body || {};
+    if (req.user.role !== 'Super Admin') {
+        req.body.clientId = [req.user.clientId, 1000];
+    }
+    return requestHandler(fetchAllData)(req, res, next);
+};
+
+router.post(['/search', '/search-work-request', '/list'], handleSearchWorkRequest);
+
+/**
+ * @swagger
+ * /work-request/details/{id}:
+ *   post:
+ *     summary: Get Work Request Details by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Work request details with history and assigned users
+ */
+const handleDetailsWorkRequest = async (req) => {
+    const targetId = req.params.id || req.body?.id;
+    return workRequestService.getWorkRequestById(targetId);
+};
+
+router.post(['/details/:id', '/details-work-request/:id', '/details'], requestHandler(handleDetailsWorkRequest));
+router.get(['/details/:id', '/details-work-request/:id'], requestHandler(handleDetailsWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/history/{id}:
+ *   get:
+ *     summary: View History Timeline for Work Request
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Timeline of work request history
+ */
+const handleHistoryWorkRequest = async (req) => {
+    return workRequestService.getWorkRequestHistory(req.params.id);
+};
+
+router.get(['/history/:id', '/history-work-request/:id', '/view-history/:id'], requestHandler(handleHistoryWorkRequest));
+router.post(['/history/:id', '/history-work-request/:id', '/view-history/:id'], requestHandler(handleHistoryWorkRequest));
+
+/**
+ * @swagger
+ * /work-request/action-start/{id}:
+ *   put:
+ *     summary: Start Work Request by ID (Supports audio voice notes & image attachments)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Work request status set to STARTED
+ */
+router.put(['/action-start/:id', '/start/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -445,7 +378,26 @@ router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(asy
     return workRequestService.startWorkRequest(req.params.id, payload);
 }));
 
-router.put('/action-hold/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+/**
+ * @swagger
+ * /work-request/action-hold/{id}:
+ *   put:
+ *     summary: Hold Work Request by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Work request status set to HOLD
+ */
+router.put(['/action-hold/:id', '/hold/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -456,7 +408,26 @@ router.put('/action-hold/:id', uploadTicketAttachment.any(), requestHandler(asyn
     return workRequestService.holdWorkRequest(req.params.id, payload);
 }));
 
-router.put('/action-resume/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+/**
+ * @swagger
+ * /work-request/action-resume/{id}:
+ *   put:
+ *     summary: Resume Work Request by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Work request resumed to STARTED
+ */
+router.put(['/action-resume/:id', '/resume/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -467,7 +438,26 @@ router.put('/action-resume/:id', uploadTicketAttachment.any(), requestHandler(as
     return workRequestService.resumeWorkRequest(req.params.id, payload);
 }));
 
-router.put('/action-complete/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+/**
+ * @swagger
+ * /work-request/action-complete/{id}:
+ *   put:
+ *     summary: Complete Work Request by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Work request status set to COMPLETED (100% progress)
+ */
+router.put(['/action-complete/:id', '/complete/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -478,58 +468,66 @@ router.put('/action-complete/:id', uploadTicketAttachment.any(), requestHandler(
     return workRequestService.completeWorkRequest(req.params.id, payload);
 }));
 
-router.get('/history-work-request/:id', requestHandler(async (req) => {
-    return workRequestService.getWorkRequestHistory(req.params.id);
+/**
+ * @swagger
+ * /work-request/create-project-jobsheet:
+ *   post:
+ *     summary: Create Project Jobsheet with batch work items
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     responses:
+ *       200:
+ *         description: Project jobsheet created successfully
+ */
+router.post('/create-project-jobsheet', requestHandler(async (req) => {
+    const payload = {
+        ...req.body,
+        createdById: req.user?.id,
+        clientId: req.user?.clientId,
+    };
+    return workRequestService.createProjectJobsheet(payload);
 }));
 
 /**
  * @swagger
- * /workRequest/dashboard:
+ * /work-request/dashboard:
  *   get:
- *     summary: 4.2 Dashboard - List of work projects assigned to current user
+ *     summary: 4.2 Dashboard - List assigned work projects with work group counts
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
  *       - CompanyHeader: []
- *       - RoleHeader: []
  *     responses:
  *       200:
- *         description: List of assigned work projects with work group count
+ *         description: Dashboard projects retrieved successfully
  *   post:
- *     summary: 4.2 Dashboard - List of work projects assigned to current user
+ *     summary: 4.2 Dashboard - List assigned work projects with work group counts
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
  *       - CompanyHeader: []
- *       - RoleHeader: []
  *     responses:
  *       200:
- *         description: List of assigned work projects with work group count
- *
- * /workRequest/project-workgroups/{projectId}:
+ *         description: Dashboard projects retrieved successfully
+ */
+const handleDashboard = async (req) => {
+    return workRequestService.getDashboardProjects(req.user, { ...req.query, ...req.body });
+};
+
+router.get('/dashboard', requestHandler(handleDashboard));
+router.post('/dashboard', requestHandler(handleDashboard));
+
+/**
+ * @swagger
+ * /work-request/project-workgroups/{projectId}:
  *   get:
- *     summary: 4.3 Work Group Assigned Display - Header Info & List of Work Groups
+ *     summary: 4.3 Work Group Assigned Display - Client Name, Project Name, City, Start Date & Work Groups
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
  *       - CompanyHeader: []
- *       - RoleHeader: []
- *     parameters:
- *       - name: projectId
- *         in: path
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Client Name, Project Name, City, Start Date, and Work Groups with assigned work item counts
- *   post:
- *     summary: 4.3 Work Group Assigned Display - Header Info & List of Work Groups
- *     tags: [WorkRequest]
- *     security:
- *       - TokenAuth: []
- *       - CompanyHeader: []
- *       - RoleHeader: []
  *     parameters:
  *       - name: projectId
  *         in: path
@@ -538,35 +536,24 @@ router.get('/history-work-request/:id', requestHandler(async (req) => {
  *           type: string
  *     responses:
  *       200:
- *         description: Client Name, Project Name, City, Start Date, and Work Groups with assigned work item counts
+ *         description: Project work groups retrieved successfully
+ *   post:
+ *     summary: 4.3 Work Group Assigned Display - Client Name, Project Name, City, Start Date & Work Groups
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     responses:
+ *       200:
+ *         description: Project work groups retrieved successfully
  */
-
-router.post('/create-project-jobsheet', requestHandler(async (req) => {
-    const payload = {
-        ...req.body,
-        createdById: req.user?.id,
-        companyId: req.body.companyId || req.headers['company'] || req.user?.companyId,
-        clientId: req.user?.clientId,
-    };
-    return workRequestService.createProjectJobsheet(payload);
-}));
-
-const handleDashboard = async (req) => {
-    return workRequestService.getDashboardProjects(req.user, { ...req.query, ...req.body });
-};
-
-router.get('/dashboard', requestHandler(handleDashboard));
-router.post('/dashboard', requestHandler(handleDashboard));
-
 const handleProjectWorkGroups = async (req) => {
     const projectId = req.params.projectId || req.body?.projectId || req.query?.projectId;
     return workRequestService.getProjectWorkGroups(projectId, req.user, { ...req.query, ...req.body });
 };
 
-router.get('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
+router.get('/project-workgroups/:projectId?', requestHandler(handleProjectWorkGroups));
 router.get('/project-workgroups', requestHandler(handleProjectWorkGroups));
 router.post('/project-workgroups/:projectId?', requestHandler(handleProjectWorkGroups));
 
 module.exports = router;
-
-

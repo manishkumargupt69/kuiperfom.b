@@ -47,7 +47,6 @@ model MST_ADM_Company {
   incidentSubTypes               MST_FLT_Incident_Sub_Type[]
   itemSubGroups                  MST_INV_Item_Sub_Group[]
   userAttendance                 OPS_User_Attendance[]
-  workRequests                   OPS_Work_Request[]
   incidents                      OPS_Incident[]
   pickupDeliveryOrders           OPS_Pickup_Delivery_Order[]
   FinancialYear                  MST_CFG_FinancialYear[]

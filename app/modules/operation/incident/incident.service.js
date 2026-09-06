@@ -459,8 +459,10 @@ module.exports = {
     createIncident,
     updateIncident,
     addIncidentMedia,
+    addPhotoVideo: addIncidentMedia,
     getIncidents,
     getIncidentById,
     getIncidentHistory,
     deleteIncident,
 };
+

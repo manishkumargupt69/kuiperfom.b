@@ -360,7 +360,8 @@ const extractUploadedFilesAndUrls = async (req) => {
     return { voiceNoteUrl, mediaUrls: [...new Set(mediaUrls)] };
 };
 
-router.post('/search-incident', (req, res, next) => {
+router.post(['/search-incident', '/search', '/list'], (req, res, next) => {
+    req.body = req.body || {};
     if (req.user.role !== "Super Admin") {
         req.body.clientId = req.user.clientId;
         req.body.companyId = req.headers['company'];
@@ -368,15 +369,19 @@ router.post('/search-incident', (req, res, next) => {
     return requestHandler(fetchAllData)(req, res, next);
 });
 
-router.post('/details-incident/:id', (req, res, next) => {
+const handleIncidentDetails = (req, res, next) => {
+    req.body = req.body || {};
     if (req.user.role !== "Super Admin") {
         req.body.clientId = req.user.clientId;
         req.body.companyId = req.headers['company'];
     }
     return requestHandler(fetchById)(req, res, next);
-});
+};
 
-router.post('/add-incident', uploadTicketAttachment.any(), requestHandler(async (req) => {
+router.post(['/details-incident/:id', '/details/:id', '/details'], handleIncidentDetails);
+router.get(['/details-incident/:id', '/details/:id'], handleIncidentDetails);
+
+router.post(['/add-incident', '/create-incident', '/create', '/add'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -389,7 +394,7 @@ router.post('/add-incident', uploadTicketAttachment.any(), requestHandler(async 
     return incidentService.createIncident(payload);
 }));
 
-router.put('/update-incident/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+router.put(['/update-incident/:id', '/edit-incident/:id', '/update/:id', '/edit/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -400,13 +405,17 @@ router.put('/update-incident/:id', uploadTicketAttachment.any(), requestHandler(
     return incidentService.updateIncident(req.params.id, payload);
 }));
 
-router.delete('/delete-incident/:id?', requestHandler(softDeleteData));
+router.delete(['/delete-incident/:id?', '/delete/:id?'], requestHandler(softDeleteData));
 
-router.get('/history-incident/:id', requestHandler(async (req) => {
-    return incidentService.getIncidentHistory(req.params.id);
-}));
+const handleIncidentHistory = async (req) => {
+    const targetId = req.params.id || req.body?.id;
+    return incidentService.getIncidentHistory(targetId);
+};
 
-router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+router.get(['/history-incident/:id', '/history/:id', '/view-history/:id'], requestHandler(handleIncidentHistory));
+router.post(['/history-incident/:id', '/history/:id', '/view-history/:id'], requestHandler(handleIncidentHistory));
+
+router.put(['/action-photo-video/:id', '/action-media/:id', '/photo-video/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
         ...req.body,
@@ -418,3 +427,4 @@ router.put('/action-photo-video/:id', uploadTicketAttachment.any(), requestHandl
 }));
 
 module.exports = router;
+

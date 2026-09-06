@@ -77,9 +77,6 @@ model MST_ADM_User {
   userCustomer                 MST_ADM_User_Customer[]
   attendanceRecords            OPS_User_Attendance[]
   locationLogs                 OPS_User_Location_Tracker[]
-  assignedWorkRequests         OPS_Work_Request[]                    @relation("AssignedWorkRequests")
-  createdWorkRequests          OPS_Work_Request[]                    @relation("CreatedWorkRequests")
-  workRequestHistory           OPS_Work_Request_History[]
   reportedIncidents            OPS_Incident[]                        @relation("ReportedIncidents")
   assignedIncidents            OPS_Incident[]                        @relation("AssignedIncidents")
   incidentHistory              OPS_Incident_History[]

@@ -19,7 +19,6 @@ model MST_FLT_Item_Work_Group {
   deleted              Boolean                                  @default(false)
   subGroups            MST_FLT_Item_Work_Sub_Group[]
   itemList             MST_INV_Item[]                           @relation("work_Group")
-  workRequests         OPS_Work_Request[]
   maintenanceWorkItems MST_FLT_Work_Item_Skill_Mapping_Header[] @relation("MaintenanceWorkItemGroup")
   workItemProjects     OPS_WorkItem_Against_Project[]
 
@@ -50,7 +49,6 @@ model MST_FLT_Item_Work_Sub_Group {
   deletedAt                            DateTime?
   deleted                              Boolean                                       @default(false)
   itemList                             MST_INV_Item[]                                @relation("workSub_Group")
-  workRequests                         OPS_Work_Request[]
   workItemSkillMappingDetails          MST_FLT_Work_Item_Skill_Mapping_Detail[]
   workItemProjects                     OPS_WorkItem_Against_Project[]
 
