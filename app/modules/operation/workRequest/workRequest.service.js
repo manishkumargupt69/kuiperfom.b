@@ -252,6 +252,10 @@ async function updateWorkRequest(id, payload) {
         throw AppError.notFound('Work Request not found');
     }
 
+    if ((existing.status || '').toUpperCase() === 'COMPLETED') {
+        throw AppError.badRequest('Work request is COMPLETED and cannot be modified');
+    }
+
     const {
         projectId,
         workGroupId,
@@ -340,6 +344,10 @@ async function assignWorkRequest(id, payload = {}) {
         throw AppError.notFound('Work Request not found');
     }
 
+    if ((existing.status || '').toUpperCase() === 'COMPLETED') {
+        throw AppError.badRequest('Work request is COMPLETED and user assignments cannot be modified');
+    }
+
     const {
         assignedUserIds,
         assignedToUserId,
@@ -394,6 +402,11 @@ async function deleteWorkRequest(id) {
     if (!existing) {
         throw AppError.notFound('Work Request not found');
     }
+
+    if ((existing.status || '').toUpperCase() === 'COMPLETED') {
+        throw AppError.badRequest('Work request is COMPLETED and cannot be deleted');
+    }
+
     await prisma.oPS_WorkItem_Against_Project.delete({ where: { id } });
     return { message: 'Work Request deleted successfully' };
 }
@@ -494,6 +507,10 @@ async function updateWorkItemStatus(id, payload) {
     }
 
     const currentStatus = (existing.status || 'PENDING').toUpperCase();
+
+    if (currentStatus === 'COMPLETED') {
+        throw AppError.badRequest('Work request is COMPLETED and no further actions or changes are allowed');
+    }
 
     // Validation rules for status transitions
     if (actionType === 'START' && currentStatus !== 'PENDING') {
