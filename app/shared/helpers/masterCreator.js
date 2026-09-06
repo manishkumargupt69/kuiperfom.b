@@ -217,6 +217,116 @@ const applyCompanyIdFilter = async ({ table, where, companyId }) => {
     }
 };
 
+const cleanObjectFields = (obj, keysToRemove) => {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+    const cleaned = { ...obj };
+    keysToRemove.forEach(k => delete cleaned[k]);
+    return cleaned;
+};
+
+const formatAndCleanRecord = (data) => {
+    if (!data) return data;
+
+    if (Array.isArray(data)) {
+        return data.map(formatAndCleanRecord);
+    }
+
+    if (typeof data !== 'object') return data;
+
+    const cleaned = { ...data };
+
+    // Format workGroup if present
+    if (cleaned.workGroup && typeof cleaned.workGroup === 'object') {
+        const grpVal = cleaned.workGroup.itemWorkGroupName || cleaned.workGroup.itemWorkGroup?.codeValue || cleaned.workGroup.itemWorkGroup?.name || cleaned.workGroup.name || null;
+        cleaned.workGroup.itemWorkGroupName = grpVal;
+        cleaned.workGroup.name = grpVal;
+
+        if (cleaned.workGroup.itemWorkGroup) {
+            cleaned.workGroup.itemWorkGroup = cleanObjectFields(cleaned.workGroup.itemWorkGroup, [
+                'clientId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt', 'companyId', 'deletedBy', 'deletedAt', 'deleted', 'isActive', 'codeType', 'moduleName'
+            ]);
+        }
+
+        cleaned.workGroup = cleanObjectFields(cleaned.workGroup, [
+            'clientId', 'companyId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt', 'deletedBy', 'deletedAt', 'deleted', 'isActive'
+        ]);
+    }
+
+    // Format workSubGroup if present
+    if (cleaned.workSubGroup && typeof cleaned.workSubGroup === 'object') {
+        const subVal = cleaned.workSubGroup.itemWorkSubGroupName || cleaned.workSubGroup.itemWorkSubGroup?.codeValue || cleaned.workSubGroup.itemWorkSubGroup?.name || cleaned.workSubGroup.name || null;
+        cleaned.workSubGroup.itemWorkSubGroupName = subVal;
+        cleaned.workSubGroup.name = subVal;
+
+        if (cleaned.workSubGroup.itemWorkSubGroup) {
+            cleaned.workSubGroup.itemWorkSubGroup = cleanObjectFields(cleaned.workSubGroup.itemWorkSubGroup, [
+                'clientId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt', 'companyId', 'deletedBy', 'deletedAt', 'deleted', 'isActive', 'codeType', 'moduleName'
+            ]);
+        }
+
+        cleaned.workSubGroup = cleanObjectFields(cleaned.workSubGroup, [
+            'clientId', 'companyId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt', 'deletedBy', 'deletedAt', 'deleted', 'isActive'
+        ]);
+    }
+
+    // Format workItem if present
+    if (cleaned.workItem && typeof cleaned.workItem === 'object') {
+        cleaned.workItem = cleanObjectFields(cleaned.workItem, [
+            'goodsServiceId', 'itemTypeId', 'purposeId', 'partModel', 'weightKg', 'volume', 'ghu', 'workGroupId', 'workSubGroupId',
+            'usedInItemCodeId', 'defaultFitmentPos', 'afterUseId', 'itemGroupId', 'itemSubGroupId', 'hsnSacCodeId', 'invTracking',
+            'invTrackingMethodId', 'minStockLevel', 'maxStockLevel', 'reorderLevel', 'reorderQty', 'leadTime', 'defaultLocation',
+            'safetyStock', 'purchasePrice', 'preferredVendorId', 'accountId', 'vendorPartCode', 'vendorLeadTime', 'moq', 'warrantyPeriod',
+            'assetTypeId', 'assetId', 'isFixedAsset', 'assetCodePrefix', 'serialNumber', 'depreciationMethodId', 'expectedLife',
+            'fsnCategoryId', 'metalTypeId', 'barCodePrint', 'expectedLifeKms', 'expectedLifeMonths', 'expedtedLife', 'actualLifeKms',
+            'actualLifeMonths', 'makeId', 'productId', 'modelId', 'used', 'inWardUnit', 'outWardUnit', 'deadStockDays', 'MRP',
+            'openingRate', 'discount', 'isActive', 'clientId', 'createdAt', 'updateAt', 'updateBy', 'createdBy', 'createdByRole',
+            'createdById', 'weightuom', 'volumeUom', 'companyId', 'deletedBy', 'deletedAt', 'deleted'
+        ]);
+    }
+
+    // Format company if present
+    if (cleaned.company && typeof cleaned.company === 'object') {
+        cleaned.company = cleanObjectFields(cleaned.company, [
+            'countryId', 'legalName', 'address1', 'address2', 'cityId', 'stateId', 'postalCodeId', 'CIN', 'panNo', 'tanNo',
+            'active', 'clientId', 'createdByRole', 'createdById', 'createdBy', 'createdAt', 'updateBy', 'updateAt',
+            'deletedBy', 'deletedAt', 'deleted'
+        ]);
+    }
+
+    // Format city if present
+    if (cleaned.city && typeof cleaned.city === 'object') {
+        cleaned.city = cleanObjectFields(cleaned.city, [
+            'latitude', 'longitude', 'clientId', 'isActive', 'createdByRole', 'createdById', 'createdBy', 'createdAt',
+            'updateBy', 'updateAt', 'companyId', 'deletedBy', 'deletedAt', 'deleted'
+        ]);
+    }
+
+    // Format user relations (assignedToUser, createdBy, actionBy) if present
+    ['assignedToUser', 'createdBy', 'actionBy', 'user'].forEach(userKey => {
+        if (cleaned[userKey] && typeof cleaned[userKey] === 'object') {
+            cleaned[userKey] = cleanObjectFields(cleaned[userKey], [
+                'pwdHash', 'otp', 'mpin', 'loginOtp', 'loginOtpExpiry', 'otpExpiry', 'failedAttempts', 'isAdmin', 'isSuperAdmin',
+                'role', 'primary', 'surface', 'darkTheme', 'menuMode', 'menuTheme', 'topbarTheme', 'menuProfilePosition',
+                'fontFamily', 'deletedBy', 'deletedAt', 'deleted', 'createdByRole', 'createdById', 'createdBy', 'createdAt',
+                'updateBy', 'updateAt', 'profileUpdateBy', 'profileUpdateAt', 'companyId', 'defaultRoleId', 'defaultRoleName',
+                'defaultCompanyId', 'defaultCompanyName', 'defaultBranchId', 'defaultBranchName', 'defaultFinancialYear', 'defaultLanguage'
+            ]);
+        }
+    });
+
+    // Format nested workItemProjects array if present
+    if (Array.isArray(cleaned.workItemProjects)) {
+        cleaned.workItemProjects = cleaned.workItemProjects.map(formatAndCleanRecord);
+    }
+
+    // Format nested assignedUsers array if present
+    if (Array.isArray(cleaned.assignedUsers)) {
+        cleaned.assignedUsers = cleaned.assignedUsers.map(formatAndCleanRecord);
+    }
+
+    return cleaned;
+};
+
 const sanitizeNestedRelationArgs = async (relatedModelName, relationArgs) => {
     if (!relationArgs || typeof relationArgs !== 'object' || Array.isArray(relationArgs)) {
         return relationArgs;
@@ -859,7 +969,7 @@ const fetchById = ({ table }) => {
             }
 
             const query = { where, ...(select ? { select } : {}), ...(include ? { include } : {}) };
-            const data = await getPrismaModel(prisma, table).findFirst(query);
+            let data = await getPrismaModel(prisma, table).findFirst(query);
 
             if (!data) throw AppError.notFound(getLabel(lang, Label.DATA_NOT_FOUND));
 
@@ -900,6 +1010,7 @@ const fetchById = ({ table }) => {
                         data.itemWorkGroupMaster.name = grpVal;
                     }
                 }
+                data = formatAndCleanRecord(data);
             }
 
             return { message:"Data Get Successfully", data:{ data } };
@@ -1155,6 +1266,7 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
                         }
                     });
                 }
+                data = formatAndCleanRecord(data);
             }
 
             if (Excel) return exportTableReport({ format: 'excel', data, req, table });
