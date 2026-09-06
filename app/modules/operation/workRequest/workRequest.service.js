@@ -28,6 +28,53 @@ async function generateRequestNumber() {
 }
 
 /**
+ * Helper to parse assigned users from payload (supports assignedUsers array of objects, assignedUserIds array, or assignedToUserId string)
+ */
+function parseAssignedUsers(payload = {}) {
+    let rawList = [];
+    if (Array.isArray(payload.assignedUsers)) {
+        rawList = payload.assignedUsers;
+    } else if (Array.isArray(payload.assignedUserIds)) {
+        rawList = payload.assignedUserIds;
+    } else if (payload.assignedToUserId) {
+        rawList = [payload.assignedToUserId];
+    }
+
+    const usersMap = new Map();
+
+    for (const item of rawList) {
+        if (!item) continue;
+        let userId = null;
+        let role = payload.role || 'TECHNICIAN';
+        let status = 'ASSIGNED';
+        let remarks = payload.remarks || null;
+
+        if (typeof item === 'string') {
+            userId = item.trim();
+        } else if (typeof item === 'object') {
+            userId = item.assignedToUserId || item.assignedToUser?.id || item.userId;
+            if (!userId && item.assignedToUser && typeof item.assignedToUser === 'object') {
+                userId = item.assignedToUser.id;
+            }
+            if (item.role) role = item.role;
+            if (item.status) status = item.status;
+            if (item.remarks !== undefined) remarks = item.remarks;
+        }
+
+        if (userId && typeof userId === 'string' && !usersMap.has(userId)) {
+            usersMap.set(userId, {
+                assignedToUserId: userId,
+                role,
+                status,
+                remarks,
+            });
+        }
+    }
+
+    return Array.from(usersMap.values());
+}
+
+/**
  * Format Work Item / Work Request record into clean detailed response
  */
 function formatWorkRequest(item) {
@@ -224,18 +271,16 @@ async function createWorkRequest(payload) {
         },
     });
 
-    const userIdsToAssign = Array.isArray(assignedUserIds) && assignedUserIds.length > 0
-        ? assignedUserIds.filter(Boolean)
-        : (assignedToUserId ? [assignedToUserId] : []);
+    const usersToAssign = parseAssignedUsers(payload);
 
-    for (const userId of userIdsToAssign) {
+    for (const u of usersToAssign) {
         await prisma.oPS_Assigned_User_Against_WorkItem.create({
             data: {
                 workItemAgainstProjectId: workRequest.id,
-                assignedToUserId: userId,
+                assignedToUserId: u.assignedToUserId,
                 assignedById: createdById || null,
-                role: 'TECHNICIAN',
-                status: 'ASSIGNED',
+                role: u.role || 'TECHNICIAN',
+                status: u.status || 'ASSIGNED',
             },
         });
     }
@@ -291,25 +336,44 @@ async function updateWorkRequest(id, payload) {
         });
     }
 
-    if (assignedUserIds !== undefined || assignedToUserId !== undefined) {
-        const userIdsToAssign = Array.isArray(assignedUserIds)
-            ? assignedUserIds.filter(Boolean)
-            : (assignedToUserId ? [assignedToUserId] : []);
-
-        await prisma.oPS_Assigned_User_Against_WorkItem.deleteMany({
+    if (payload.assignedUsers !== undefined || payload.assignedUserIds !== undefined || payload.assignedToUserId !== undefined) {
+        const usersToAssign = parseAssignedUsers(payload);
+        const existingAssigned = await prisma.oPS_Assigned_User_Against_WorkItem.findMany({
             where: { workItemAgainstProjectId: id },
         });
 
-        for (const userId of userIdsToAssign) {
-            await prisma.oPS_Assigned_User_Against_WorkItem.create({
-                data: {
+        const existingUserIds = existingAssigned.map(a => a.assignedToUserId);
+        const newUserIds = usersToAssign.map(u => u.assignedToUserId);
+        const removedUserIds = existingUserIds.filter(uId => !newUserIds.includes(uId));
+
+        const workHasStarted = (existing.status || '').toUpperCase() !== 'PENDING' || (existing.progressPercent || 0) > 0;
+
+        if (removedUserIds.length > 0 && workHasStarted) {
+            throw AppError.badRequest(`Work has already started on this work request (status: '${existing.status}'). Existing assigned users cannot be deleted or unassigned.`);
+        }
+
+        if (removedUserIds.length > 0) {
+            await prisma.oPS_Assigned_User_Against_WorkItem.deleteMany({
+                where: {
                     workItemAgainstProjectId: id,
-                    assignedToUserId: userId,
-                    assignedById: actionById || null,
-                    role: 'TECHNICIAN',
-                    status: 'ASSIGNED',
+                    assignedToUserId: { in: removedUserIds },
                 },
             });
+        }
+
+        for (const u of usersToAssign) {
+            const alreadyAssigned = existingAssigned.find(a => a.assignedToUserId === u.assignedToUserId);
+            if (!alreadyAssigned) {
+                await prisma.oPS_Assigned_User_Against_WorkItem.create({
+                    data: {
+                        workItemAgainstProjectId: id,
+                        assignedToUserId: u.assignedToUserId,
+                        assignedById: actionById || null,
+                        role: u.role || 'TECHNICIAN',
+                        status: u.status || 'ASSIGNED',
+                    },
+                });
+            }
         }
     }
 
@@ -335,11 +399,16 @@ async function updateWorkRequest(id, payload) {
  * Assign / Re-assign users to a Work Request row (OPS_WorkItem_Against_Project)
  */
 async function assignWorkRequest(id, payload = {}) {
-    if (!id) {
+    const targetWorkRequestId = id
+        || payload.id
+        || payload.workItemAgainstProjectId
+        || payload.assignedUsers?.[0]?.workItemAgainstProjectId;
+
+    if (!targetWorkRequestId) {
         throw AppError.badRequest('Work Request row ID is required (in URL path, header "id", or body "id")');
     }
 
-    const existing = await prisma.oPS_WorkItem_Against_Project.findUnique({ where: { id } });
+    const existing = await prisma.oPS_WorkItem_Against_Project.findUnique({ where: { id: targetWorkRequestId } });
     if (!existing) {
         throw AppError.notFound('Work Request not found');
     }
@@ -348,50 +417,62 @@ async function assignWorkRequest(id, payload = {}) {
         throw AppError.badRequest('Work request is COMPLETED and user assignments cannot be modified');
     }
 
-    const {
-        assignedUserIds,
-        assignedToUserId,
-        actionById,
-        remarks,
-        role,
-    } = payload;
+    const usersToAssign = parseAssignedUsers(payload);
 
-    const userIdsToAssign = Array.isArray(assignedUserIds) && assignedUserIds.length > 0
-        ? assignedUserIds.filter(Boolean)
-        : (assignedToUserId ? [assignedToUserId] : []);
-
-    if (userIdsToAssign.length === 0) {
-        throw AppError.badRequest('At least one user ID (assignedUserIds array or assignedToUserId) is required');
+    if (usersToAssign.length === 0) {
+        throw AppError.badRequest('At least one user to assign (in assignedUsers, assignedUserIds, or assignedToUserId) is required');
     }
 
-    await prisma.oPS_Assigned_User_Against_WorkItem.deleteMany({
-        where: { workItemAgainstProjectId: id },
+    const existingAssigned = await prisma.oPS_Assigned_User_Against_WorkItem.findMany({
+        where: { workItemAgainstProjectId: targetWorkRequestId },
     });
 
-    for (const userId of userIdsToAssign) {
-        await prisma.oPS_Assigned_User_Against_WorkItem.create({
-            data: {
-                workItemAgainstProjectId: id,
-                assignedToUserId: userId,
-                assignedById: actionById || null,
-                role: role || 'TECHNICIAN',
-                status: 'ASSIGNED',
+    const existingUserIds = existingAssigned.map(a => a.assignedToUserId);
+    const newUserIds = usersToAssign.map(u => u.assignedToUserId);
+    const removedUserIds = existingUserIds.filter(uId => !newUserIds.includes(uId));
+
+    const workHasStarted = (existing.status || '').toUpperCase() !== 'PENDING' || (existing.progressPercent || 0) > 0;
+
+    if (removedUserIds.length > 0 && workHasStarted) {
+        throw AppError.badRequest(`Work has already started on this work request (status: '${existing.status}'). Existing assigned users cannot be deleted or unassigned.`);
+    }
+
+    if (removedUserIds.length > 0) {
+        await prisma.oPS_Assigned_User_Against_WorkItem.deleteMany({
+            where: {
+                workItemAgainstProjectId: targetWorkRequestId,
+                assignedToUserId: { in: removedUserIds },
             },
         });
     }
 
+    for (const u of usersToAssign) {
+        const alreadyAssigned = existingAssigned.find(a => a.assignedToUserId === u.assignedToUserId);
+        if (!alreadyAssigned) {
+            await prisma.oPS_Assigned_User_Against_WorkItem.create({
+                data: {
+                    workItemAgainstProjectId: targetWorkRequestId,
+                    assignedToUserId: u.assignedToUserId,
+                    assignedById: payload.actionById || null,
+                    role: u.role || 'TECHNICIAN',
+                    status: u.status || 'ASSIGNED',
+                },
+            });
+        }
+    }
+
     await prisma.oPS_WorkItem_History_Against_Project.create({
         data: {
-            workItemAgainstProjectId: id,
+            workItemAgainstProjectId: targetWorkRequestId,
             actionType: 'ASSIGN',
             status: existing.status,
             progressPercent: existing.progressPercent,
-            remarks: remarks || `Assigned ${userIdsToAssign.length} user(s) to work request`,
-            actionById: actionById || null,
+            remarks: payload.remarks || `Assigned ${usersToAssign.length} user(s) to work request`,
+            actionById: payload.actionById || null,
         },
     });
 
-    return getWorkRequestById(id);
+    return getWorkRequestById(targetWorkRequestId);
 }
 
 /**

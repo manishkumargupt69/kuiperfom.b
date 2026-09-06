@@ -230,7 +230,8 @@ const handleAssignWorkRequest = async (req) => {
         || req.headers?.['work-request-id']
         || req.headers?.['work-item-id']
         || req.body?.id
-        || req.body?.workItemAgainstProjectId;
+        || req.body?.workItemAgainstProjectId
+        || req.body?.assignedUsers?.[0]?.workItemAgainstProjectId;
 
     const payload = {
         ...req.body,
