@@ -519,7 +519,19 @@ async function updateWorkItemStatus(id, payload) {
         },
     });
 
-    return getWorkRequestById(updated.id);
+    const actionMessages = {
+        START: 'Work request started successfully',
+        HOLD: 'Work request put on hold successfully',
+        RESUME: 'Work request resumed successfully',
+        COMPLETE: 'Work request completed successfully',
+    };
+    const message = actionMessages[actionType] || `Work request status updated to ${status} successfully`;
+
+    const data = await getWorkRequestById(updated.id);
+    return {
+        message,
+        data,
+    };
 }
 
 const startWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...payload, actionType: 'START', status: 'STARTED' });
