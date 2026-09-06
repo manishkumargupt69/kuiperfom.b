@@ -492,9 +492,9 @@ router.post('/create-project-jobsheet', requestHandler(async (req) => {
 
 /**
  * @swagger
- * /work-request/dashboard:
+ * /work-request/dashboard-projects:
  *   post:
- *     summary: 4.2 Dashboard (POST API) - List assigned work projects with work group counts (Admin sees all, User sees self)
+ *     summary: 4.2 Dashboard Projects (POST API) - List assigned work projects with work group counts (Admin sees all, User sees self)
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
@@ -510,13 +510,24 @@ router.post('/create-project-jobsheet', requestHandler(async (req) => {
  *     responses:
  *       200:
  *         description: Dashboard work projects retrieved successfully
+ *
+ * /work-request/dashboard:
+ *   post:
+ *     summary: 4.2 Dashboard Projects Alias (POST API)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     responses:
+ *       200:
+ *         description: Dashboard work projects retrieved successfully
  */
 const handleDashboard = async (req) => {
     return workRequestService.getDashboardProjects(req.user, { ...req.query, ...req.body });
 };
 
-router.post(['/dashboard', '/dashboard-projects', '/user-dashboard'], requestHandler(handleDashboard));
-router.get(['/dashboard', '/dashboard-projects', '/user-dashboard'], requestHandler(handleDashboard));
+router.post(['/dashboard-projects', '/dashboard', '/user-dashboard'], requestHandler(handleDashboard));
+router.get(['/dashboard-projects', '/dashboard', '/user-dashboard'], requestHandler(handleDashboard));
 
 /**
  * @swagger
@@ -530,16 +541,16 @@ router.get(['/dashboard', '/dashboard-projects', '/user-dashboard'], requestHand
  *     parameters:
  *       - name: projectId
  *         in: path
- *         required: false
+ *         required: true
  *         schema:
  *           type: string
- *         description: Project ID (Optional if passed in Body 'projectId' or Header 'projectId')
+ *         description: Project ID of the selected project
  *       - name: projectId
  *         in: header
  *         required: false
  *         schema:
  *           type: string
- *         description: Project ID passed via HTTP Header
+ *         description: Project ID passed via HTTP Header (Fallback)
  *     requestBody:
  *       content:
  *         application/json:
@@ -549,6 +560,17 @@ router.get(['/dashboard', '/dashboard-projects', '/user-dashboard'], requestHand
  *               projectId:
  *                 type: string
  *                 example: "7e7be9fb-abbf-44b6-b1e5-974b03582887"
+ *     responses:
+ *       200:
+ *         description: Project work groups retrieved successfully
+ *
+ * /work-request/project-workgroups:
+ *   put:
+ *     summary: 4.3 Work Group Assigned Display Alias (PUT API)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
  *     responses:
  *       200:
  *         description: Project work groups retrieved successfully
@@ -569,4 +591,5 @@ router.post(['/project-workgroups/:projectId?', '/project-workgroups', '/workgro
 router.get(['/project-workgroups/:projectId?', '/project-workgroups', '/workgroups-assigned/:projectId?', '/workgroups-assigned'], requestHandler(handleProjectWorkGroups));
 
 module.exports = router;
+
 
