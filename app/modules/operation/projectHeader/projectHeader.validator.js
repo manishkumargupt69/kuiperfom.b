@@ -13,16 +13,27 @@ function validateCreateProjectPayload(body = {}) {
 }
 
 function validateAddWorkItemPayload(body = {}) {
-    if (!body.projectId || typeof body.projectId !== 'string') {
+    let payload = body;
+    if (typeof body.data === 'string') {
+        try {
+            payload = JSON.parse(body.data);
+        } catch (e) {
+            payload = body;
+        }
+    } else if (body.data && typeof body.data === 'object') {
+        payload = body.data;
+    }
+
+    if (!payload.projectId) {
         throw AppError.badRequest('projectId is required');
     }
-    if (!body.workGroupId || typeof body.workGroupId !== 'string') {
+    if (!payload.workGroupId) {
         throw AppError.badRequest('workGroupId is required');
     }
-    if (!body.workSubGroupId || typeof body.workSubGroupId !== 'string') {
+    if (!payload.workSubGroupId) {
         throw AppError.badRequest('workSubGroupId is required');
     }
-    if (!body.workItemId || typeof body.workItemId !== 'string') {
+    if (!payload.workItemId) {
         throw AppError.badRequest('workItemId is required');
     }
 }

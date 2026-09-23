@@ -36,8 +36,6 @@ function parseAssignedUsers(payload = {}) {
         rawList = payload.assignedUsers;
     } else if (Array.isArray(payload.assignedUserIds)) {
         rawList = payload.assignedUserIds;
-    } else if (payload.assignedToUserId) {
-        rawList = [payload.assignedToUserId];
     }
 
     const usersMap = new Map();
@@ -52,10 +50,7 @@ function parseAssignedUsers(payload = {}) {
         if (typeof item === 'string') {
             userId = item.trim();
         } else if (typeof item === 'object') {
-            userId = item.assignedToUserId || item.assignedToUser?.id || item.userId;
-            if (!userId && item.assignedToUser && typeof item.assignedToUser === 'object') {
-                userId = item.assignedToUser.id;
-            }
+            userId = item.assignedToUserId || item.id || item.userId;
             if (item.role) role = item.role;
             if (item.status) status = item.status;
             if (item.remarks !== undefined) remarks = item.remarks;
@@ -203,7 +198,7 @@ function formatWorkRequest(item) {
 /**
  * 3.6 Create Work Request (using OPS_WorkItem_Against_Project)
  */
-async function createWorkRequest(payload) {
+async function createWorkRequest(payload = {}) {
     const {
         projectId,
         workGroupId,
@@ -216,6 +211,7 @@ async function createWorkRequest(payload) {
         remarks,
         mediaUrls,
         voiceNoteUrl,
+        filesMeta,
         clientId,
         status,
         progressPercent,
@@ -242,6 +238,9 @@ async function createWorkRequest(payload) {
     const requestNumber = await generateRequestNumber();
     const resolvedClientId = clientId || project.clientId || 1000;
 
+    const usersToAssign = parseAssignedUsers(payload);
+    const initialStatus = status || (usersToAssign.length > 0 ? 'ASSIGNED' : 'PENDING');
+
     const workRequest = await prisma.oPS_WorkItem_Against_Project.create({
         data: {
             requestNumber,
@@ -251,7 +250,7 @@ async function createWorkRequest(payload) {
             workSubGroupId,
             workItemId,
             targetCompletionDate: targetCompletionDate ? new Date(targetCompletionDate) : null,
-            status: status || 'PENDING',
+            status: initialStatus,
             progressPercent: progressPercent !== undefined ? parseFloat(progressPercent) : 0.0,
             remarks: remarks || null,
             mediaUrls: mediaUrls || null,
@@ -260,7 +259,7 @@ async function createWorkRequest(payload) {
             history: {
                 create: {
                     actionType: 'CREATE',
-                    status: status || 'PENDING',
+                    status: initialStatus,
                     progressPercent: progressPercent !== undefined ? parseFloat(progressPercent) : 0.0,
                     remarks: remarks || 'Work request created',
                     mediaUrls: mediaUrls || null,
@@ -270,8 +269,6 @@ async function createWorkRequest(payload) {
             },
         },
     });
-
-    const usersToAssign = parseAssignedUsers(payload);
 
     for (const u of usersToAssign) {
         await prisma.oPS_Assigned_User_Against_WorkItem.create({
@@ -461,11 +458,19 @@ async function assignWorkRequest(id, payload = {}) {
         }
     }
 
+    const newStatus = (existing.status || '').toUpperCase() === 'PENDING' ? 'ASSIGNED' : existing.status;
+    if (newStatus !== existing.status) {
+        await prisma.oPS_WorkItem_Against_Project.update({
+            where: { id: targetWorkRequestId },
+            data: { status: newStatus },
+        });
+    }
+
     await prisma.oPS_WorkItem_History_Against_Project.create({
         data: {
             workItemAgainstProjectId: targetWorkRequestId,
             actionType: 'ASSIGN',
-            status: existing.status,
+            status: newStatus,
             progressPercent: existing.progressPercent,
             remarks: payload.remarks || `Assigned ${usersToAssign.length} user(s) to work request`,
             actionById: payload.actionById || null,
@@ -594,8 +599,13 @@ async function updateWorkItemStatus(id, payload) {
     }
 
     // Validation rules for status transitions
-    if (actionType === 'START' && currentStatus !== 'PENDING') {
-        throw AppError.badRequest(`Work request can only be started when status is PENDING (current status is '${existing.status}')`);
+    if (actionType === 'START') {
+        if (currentStatus === 'PENDING') {
+            throw AppError.badRequest("Work request is PENDING user assignment and cannot be started. Assign users first so status is 'ASSIGNED'.");
+        }
+        if (currentStatus !== 'ASSIGNED') {
+            throw AppError.badRequest(`Work request can only be started when status is ASSIGNED (current status is '${existing.status}')`);
+        }
     }
     if (actionType === 'HOLD' && !['STARTED', 'RESUME', 'RESUMED'].includes(currentStatus)) {
         throw AppError.badRequest(`Work request can only be put on hold when status is STARTED or RESUME (current status is '${existing.status}')`);
@@ -656,20 +666,28 @@ const completeWorkRequest = (id, payload) => updateWorkItemStatus(id, { ...paylo
 /**
  * Create Project Jobsheet
  */
-async function createProjectJobsheet(payload) {
-    const {
-        projectId,
-        items,
-        createdById,
-    } = payload;
+async function createProjectJobsheet(payload = {}) {
+    let bodyData = payload;
+    if (typeof payload.data === 'string') {
+        try {
+            bodyData = JSON.parse(payload.data);
+        } catch (e) {
+            bodyData = payload;
+        }
+    } else if (payload.data && typeof payload.data === 'object') {
+        bodyData = payload.data;
+    }
+
+    const mergedPayload = { ...payload, ...bodyData };
+    const { projectId, items, createdById, workGroupId } = mergedPayload;
 
     if (!projectId) {
         throw AppError.badRequest('projectId is required');
     }
 
     if (!Array.isArray(items) || items.length === 0) {
-        if (payload.workGroupId) {
-            return createWorkRequest(payload);
+        if (workGroupId) {
+            return createWorkRequest(mergedPayload);
         }
         throw AppError.badRequest('At least one work group / item is required in items array');
     }
@@ -905,6 +923,118 @@ async function getProjectWorkGroups(targetProjectId, user, queryParams = {}) {
     };
 }
 
+/**
+ * Search / List Work Requests with status-wise counts & pagination
+ */
+async function searchWorkRequests(user, payload = {}) {
+    const page = parseInt(payload.page || 1, 10);
+    const limit = parseInt(payload.limit || 10, 10);
+    const skip = (page - 1) * limit;
+
+    const userRole = user?.role;
+    const isAdmin = userRole && (userRole.toLowerCase().includes('admin') || userRole === 'Super Admin' || userRole === 'Admin');
+    const clientId = !isAdmin ? user?.clientId : (payload.clientId ? parseInt(payload.clientId, 10) : undefined);
+
+    const where = {};
+    if (clientId) {
+        where.clientId = clientId;
+    }
+    if (payload.projectId) {
+        where.projectId = payload.projectId;
+    }
+
+    const searchKey = payload.search || payload.searchKey;
+    if (searchKey && typeof searchKey === 'string' && searchKey.trim()) {
+        const queryStr = searchKey.trim();
+        where.OR = [
+            { requestNumber: { contains: queryStr, mode: 'insensitive' } },
+            { remarks: { contains: queryStr, mode: 'insensitive' } },
+            { project: { projectName: { contains: queryStr, mode: 'insensitive' } } },
+        ];
+    }
+
+    if (!isAdmin && user?.id) {
+        where.assignedUsers = { some: { assignedToUserId: user.id } };
+    }
+
+    const countWhere = { ...where };
+
+    if (payload.status) {
+        where.status = String(payload.status).toUpperCase();
+    }
+
+    const totalCount = await prisma.oPS_WorkItem_Against_Project.count({ where });
+
+    const statusGroup = await prisma.oPS_WorkItem_Against_Project.groupBy({
+        by: ['status'],
+        where: countWhere,
+        _count: { status: true },
+    });
+
+    const statusCounts = {
+        PENDING: 0,
+        ASSIGNED: 0,
+        STARTED: 0,
+        HOLD: 0,
+        COMPLETED: 0,
+    };
+
+    statusGroup.forEach(g => {
+        if (g.status) {
+            const key = g.status.toUpperCase();
+            statusCounts[key] = (statusCounts[key] || 0) + g._count.status;
+        }
+    });
+
+    const items = await prisma.oPS_WorkItem_Against_Project.findMany({
+        where,
+        include: {
+            project: {
+                include: {
+                    company: {
+                        select: {
+                            id: true,
+                            name: true,
+                            code: true,
+                            client: { select: { id: true, name: true, displayName: true } },
+                        },
+                    },
+                    city: { select: { id: true, name: true, cityCode: true } },
+                },
+            },
+            workGroup: true,
+            workSubGroup: true,
+            workItem: true,
+            createdBy: { select: { id: true, name: true, email: true } },
+            assignedUsers: {
+                include: {
+                    assignedToUser: { select: { id: true, name: true, code: true, email: true, mobile: true } },
+                },
+            },
+            history: {
+                orderBy: { actionAt: 'desc' },
+                include: { actionBy: { select: { id: true, name: true, email: true } } },
+            },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+    });
+
+    const formattedItems = items.map(formatWorkRequest);
+
+    return {
+        message: 'Work requests retrieved successfully',
+        data: formattedItems,
+        pagination: {
+            totalCount,
+            page,
+            limit,
+            totalPages: Math.ceil(totalCount / limit) || 1,
+        },
+        statusCounts,
+    };
+}
 
 module.exports = {
     generateRequestNumber,
@@ -922,5 +1052,6 @@ module.exports = {
     createProjectJobsheet,
     getDashboardProjects,
     getProjectWorkGroups,
+    searchWorkRequests,
 };
 

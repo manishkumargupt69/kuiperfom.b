@@ -1,3 +1,0 @@
-// Work Request schema
-// Note: Standalone OPS_Work_Request model has been deprecated & removed.
-// All Work Requests are now managed via OPS_WorkItem_Against_Project (defined in projectHeader.prisma).

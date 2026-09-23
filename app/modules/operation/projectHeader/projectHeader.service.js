@@ -458,7 +458,19 @@ async function searchProjects(payload = {}, user = {}) {
 /**
  * 6. Add Work Item under Project Header
  */
-async function addWorkItemToProject(payload, sequenceOffset = 0) {
+async function addWorkItemToProject(payload = {}, sequenceOffset = 0) {
+    let bodyData = payload;
+    if (typeof payload.data === 'string') {
+        try {
+            bodyData = JSON.parse(payload.data);
+        } catch (e) {
+            bodyData = payload;
+        }
+    } else if (payload.data && typeof payload.data === 'object') {
+        bodyData = payload.data;
+    }
+
+    const mergedPayload = { ...payload, ...bodyData };
     const {
         projectId,
         workGroupId,
@@ -469,7 +481,7 @@ async function addWorkItemToProject(payload, sequenceOffset = 0) {
         createdById,
         clientId,
         assignedUserIds,
-    } = payload;
+    } = mergedPayload;
 
     const project = await prisma.oPS_Project_Header.findUnique({ where: { id: projectId } });
     if (!project) {
