@@ -193,7 +193,7 @@ const {
  *         description: List of work requests with status counts & pagination
  *
  * /work-request/details/{id}:
- *   get:
+ *   post:
  *     summary: Get Work Request Details by ID
  *     tags: [WorkRequest]
  *     security:
@@ -210,7 +210,7 @@ const {
  *         description: Work request details with history and assigned users
  *
  * /work-request/history/{id}:
- *   get:
+ *   post:
  *     summary: View History Timeline for Work Request
  *     tags: [WorkRequest]
  *     security:
@@ -317,7 +317,7 @@ const {
  *         description: Dashboard work projects retrieved successfully
  *
  * /work-request/project-workgroups/{projectId}:
- *   get:
+ *   post:
  *     summary: Work Group Assigned Display by Project ID
  *     tags: [WorkRequest]
  *     security:
@@ -464,13 +464,10 @@ router.put('/assign/:id', uploadTicketAttachment.any(), requestHandler(handleAss
 router.delete('/delete/:id', requestHandler(async (req) => {
     return workRequestService.deleteWorkRequest(req.params.id);
 }));
+
 router.post('/search', requestHandler(handleSearchWorkRequest));
 router.post('/details/:id', requestHandler(handleDetailsWorkRequest));
-router.post('/details', requestHandler(handleDetailsWorkRequest));
-router.get('/details/:id', requestHandler(handleDetailsWorkRequest));
 router.post('/history/:id', requestHandler(handleHistoryWorkRequest));
-router.post('/history', requestHandler(handleHistoryWorkRequest));
-router.get('/history/:id', requestHandler(handleHistoryWorkRequest));
 
 router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
     const parsed = parseRequestBodyData(req);
@@ -531,8 +528,9 @@ router.post('/create-project-jobsheet', uploadTicketAttachment.any(), requestHan
 }));
 
 router.post('/dashboard-projects', requestHandler(handleDashboard));
+
 router.post('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
+
 router.post('/project-workgroups', requestHandler(handleProjectWorkGroups));
-router.get('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
 
 module.exports = router;
