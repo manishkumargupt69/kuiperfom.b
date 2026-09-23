@@ -40,7 +40,7 @@ const {
  *         targetCompletionDate:
  *           type: string
  *           format: date-time
- *         assignedUserIds:
+ *         assignedUsers:
  *           type: array
  *           items:
  *             type: string
@@ -63,13 +63,13 @@ const {
  *         targetCompletionDate:
  *           type: string
  *           format: date-time
- *         assignedUserIds:
+ *         assignedUsers:
  *           type: array
  *           items:
  *             type: string
  *         status:
  *           type: string
- *           enum: [PENDING, STARTED, HOLD, RESUME, COMPLETED]
+ *           enum: [PENDING, ASSIGNED, STARTED, HOLD, RESUME, COMPLETED]
  *         progressPercent:
  *           type: number
  *         remarks:
@@ -78,18 +78,14 @@ const {
  *     WorkRequestAssignPayload:
  *       type: object
  *       required:
- *         - assignedUserIds
+ *         - assignedUsers
  *       properties:
- *         assignedUserIds:
+ *         assignedUsers:
  *           type: array
  *           items:
  *             type: string
  *           description: Array of User IDs to assign
  *           example: ["b48ad564-496c-4bfb-b297-9cfe6618b6c5"]
- *         assignedToUserId:
- *           type: string
- *           description: Single User ID to assign (Alternative to assignedUserIds)
- *           example: "b48ad564-496c-4bfb-b297-9cfe6618b6c5"
  *         remarks:
  *           type: string
  *           example: "Assigned technician for repairs"
@@ -187,14 +183,14 @@ const {
  *
  * /work-request/search:
  *   post:
- *     summary: Search / List Work Requests
+ *     summary: Search / List Work Requests with status counts
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
  *       - CompanyHeader: []
  *     responses:
  *       200:
- *         description: List of work requests with pagination
+ *         description: List of work requests with status counts & pagination
  *
  * /work-request/details/{id}:
  *   get:
@@ -341,6 +337,33 @@ const {
 
 router.all('*', authService.validate);
 
+const parseRequestBodyData = (req) => {
+    let bodyData = req.body || {};
+    if (typeof req.body?.data === 'string') {
+        try {
+            bodyData = JSON.parse(req.body.data);
+        } catch (e) {
+            bodyData = req.body;
+        }
+    } else if (req.body?.data && typeof req.body.data === 'object') {
+        bodyData = req.body.data;
+    }
+
+    let filesMeta = req.body?.filesMeta;
+    if (typeof filesMeta === 'string') {
+        try {
+            filesMeta = JSON.parse(filesMeta);
+        } catch (e) {
+            // keep as is
+        }
+    }
+
+    return {
+        ...bodyData,
+        ...(filesMeta ? { filesMeta } : {}),
+    };
+};
+
 const extractUploadedFilesAndUrls = async (req) => {
     let voiceNoteUrl = req.body?.voiceNoteUrl;
     let mediaUrls = Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls : (req.body?.mediaUrls ? [req.body.mediaUrls] : []);
@@ -367,31 +390,11 @@ const extractUploadedFilesAndUrls = async (req) => {
 };
 
 const handleCreateWorkRequest = async (req) => {
-    let bodyData = req.body || {};
-    if (typeof req.body?.data === 'string') {
-        try {
-            bodyData = JSON.parse(req.body.data);
-        } catch (e) {
-            bodyData = req.body;
-        }
-    } else if (req.body?.data && typeof req.body.data === 'object') {
-        bodyData = req.body.data;
-    }
-
-    let filesMeta = req.body?.filesMeta;
-    if (typeof filesMeta === 'string') {
-        try {
-            filesMeta = JSON.parse(filesMeta);
-        } catch (e) {
-            // keep as is
-        }
-    }
-
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
 
     const payload = {
-        ...bodyData,
-        ...(filesMeta ? { filesMeta } : {}),
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         createdById: req.user?.id,
@@ -401,60 +404,79 @@ const handleCreateWorkRequest = async (req) => {
 };
 
 const handleUpdateWorkRequest = async (req) => {
+    const parsed = parseRequestBodyData(req);
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+
     const payload = {
-        ...req.body,
+        ...parsed,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
     };
     return workRequestService.updateWorkRequest(req.params.id, payload);
 };
 
 const handleAssignWorkRequest = async (req) => {
+    const parsed = parseRequestBodyData(req);
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+
     const payload = {
-        ...req.body,
+        ...parsed,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
     };
     return workRequestService.assignWorkRequest(req.params.id, payload);
 };
 
-const handleSearchWorkRequest = (req, res, next) => {
-    req.body = req.body || {};
-    if (req.user.role !== 'Super Admin') {
-        req.body.clientId = [req.user.clientId, 1000];
-    }
-    return requestHandler(fetchAllData)(req, res, next);
+const handleSearchWorkRequest = async (req) => {
+    const parsed = parseRequestBodyData(req);
+    return workRequestService.searchWorkRequests(req.user, parsed);
 };
 
 const handleDetailsWorkRequest = async (req) => {
-    return workRequestService.getWorkRequestById(req.params.id);
+    const parsed = parseRequestBodyData(req);
+    const id = req.params.id || parsed.id || req.body?.id || req.query?.id;
+    return workRequestService.getWorkRequestById(id);
 };
 
 const handleHistoryWorkRequest = async (req) => {
-    return workRequestService.getWorkRequestHistory(req.params.id);
+    const parsed = parseRequestBodyData(req);
+    const id = req.params.id || parsed.id || req.body?.id || req.query?.id;
+    return workRequestService.getWorkRequestHistory(id);
 };
 
 const handleDashboard = async (req) => {
-    return workRequestService.getDashboardProjects(req.user, { ...req.query, ...req.body });
+    const parsed = parseRequestBodyData(req);
+    return workRequestService.getDashboardProjects(req.user, { ...req.query, ...parsed });
 };
 
 const handleProjectWorkGroups = async (req) => {
-    return workRequestService.getProjectWorkGroups(req.params.projectId, req.user, { ...req.query, ...req.body });
+    const parsed = parseRequestBodyData(req);
+    const projectId = req.params.projectId || parsed.projectId || req.body?.projectId || req.query?.projectId;
+    return workRequestService.getProjectWorkGroups(projectId, req.user, { ...req.query, ...parsed });
 };
 
 // Router Registrations
 router.post('/create', uploadTicketAttachment.any(), requestHandler(handleCreateWorkRequest));
-router.put('/update/:id', requestHandler(handleUpdateWorkRequest));
-router.put('/assign/:id', requestHandler(handleAssignWorkRequest));
+router.put('/update/:id', uploadTicketAttachment.any(), requestHandler(handleUpdateWorkRequest));
+router.put('/assign/:id', uploadTicketAttachment.any(), requestHandler(handleAssignWorkRequest));
 router.delete('/delete/:id', requestHandler(async (req) => {
     return workRequestService.deleteWorkRequest(req.params.id);
 }));
 router.post('/search', requestHandler(handleSearchWorkRequest));
+router.post('/details/:id', requestHandler(handleDetailsWorkRequest));
+router.post('/details', requestHandler(handleDetailsWorkRequest));
 router.get('/details/:id', requestHandler(handleDetailsWorkRequest));
+router.post('/history/:id', requestHandler(handleHistoryWorkRequest));
+router.post('/history', requestHandler(handleHistoryWorkRequest));
 router.get('/history/:id', requestHandler(handleHistoryWorkRequest));
 
 router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
@@ -463,9 +485,10 @@ router.put('/action-start/:id', uploadTicketAttachment.any(), requestHandler(asy
 }));
 
 router.put('/action-hold/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
@@ -474,9 +497,10 @@ router.put('/action-hold/:id', uploadTicketAttachment.any(), requestHandler(asyn
 }));
 
 router.put('/action-resume/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
@@ -485,9 +509,10 @@ router.put('/action-resume/:id', uploadTicketAttachment.any(), requestHandler(as
 }));
 
 router.put('/action-complete/:id', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
@@ -495,9 +520,10 @@ router.put('/action-complete/:id', uploadTicketAttachment.any(), requestHandler(
     return workRequestService.completeWorkRequest(req.params.id, payload);
 }));
 
-router.post('/create-project-jobsheet', requestHandler(async (req) => {
+router.post('/create-project-jobsheet', uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         createdById: req.user?.id,
         clientId: req.user?.clientId,
     };
@@ -505,7 +531,8 @@ router.post('/create-project-jobsheet', requestHandler(async (req) => {
 }));
 
 router.post('/dashboard-projects', requestHandler(handleDashboard));
-
+router.post('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
+router.post('/project-workgroups', requestHandler(handleProjectWorkGroups));
 router.get('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
 
 module.exports = router;

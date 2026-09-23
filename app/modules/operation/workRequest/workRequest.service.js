@@ -205,13 +205,10 @@ async function createWorkRequest(payload = {}) {
         workSubGroupId,
         workItemId,
         targetCompletionDate,
-        assignedUserIds,
-        assignedToUserId,
         createdById,
         remarks,
         mediaUrls,
         voiceNoteUrl,
-        filesMeta,
         clientId,
         status,
         progressPercent,
@@ -424,47 +421,36 @@ async function assignWorkRequest(id, payload = {}) {
         where: { workItemAgainstProjectId: targetWorkRequestId },
     });
 
-    const existingUserIds = existingAssigned.map(a => a.assignedToUserId);
-    const newUserIds = usersToAssign.map(u => u.assignedToUserId);
-    const removedUserIds = existingUserIds.filter(uId => !newUserIds.includes(uId));
-
-    const workHasStarted = (existing.status || '').toUpperCase() !== 'PENDING' || (existing.progressPercent || 0) > 0;
-
-    if (removedUserIds.length > 0 && workHasStarted) {
-        throw AppError.badRequest(`Work has already started on this work request (status: '${existing.status}'). Existing assigned users cannot be deleted or unassigned.`);
+    const isAlreadyAssigned = existingAssigned.length > 0 || (existing.status || '').toUpperCase() !== 'PENDING';
+    if (isAlreadyAssigned) {
+        throw AppError.badRequest('Work request is already assigned');
     }
 
-    if (removedUserIds.length > 0) {
-        await prisma.oPS_Assigned_User_Against_WorkItem.deleteMany({
-            where: {
+    for (const u of usersToAssign) {
+        await prisma.oPS_Assigned_User_Against_WorkItem.create({
+            data: {
                 workItemAgainstProjectId: targetWorkRequestId,
-                assignedToUserId: { in: removedUserIds },
+                assignedToUserId: u.assignedToUserId,
+                assignedById: payload.actionById || null,
+                role: u.role || 'TECHNICIAN',
+                status: u.status || 'ASSIGNED',
             },
         });
     }
 
-    for (const u of usersToAssign) {
-        const alreadyAssigned = existingAssigned.find(a => a.assignedToUserId === u.assignedToUserId);
-        if (!alreadyAssigned) {
-            await prisma.oPS_Assigned_User_Against_WorkItem.create({
-                data: {
-                    workItemAgainstProjectId: targetWorkRequestId,
-                    assignedToUserId: u.assignedToUserId,
-                    assignedById: payload.actionById || null,
-                    role: u.role || 'TECHNICIAN',
-                    status: u.status || 'ASSIGNED',
-                },
-            });
-        }
+    const newStatus = 'ASSIGNED';
+    const updateData = { status: newStatus };
+    if (payload.mediaUrls && payload.mediaUrls.length > 0) {
+        updateData.mediaUrls = payload.mediaUrls;
+    }
+    if (payload.voiceNoteUrl) {
+        updateData.voiceNoteUrl = payload.voiceNoteUrl;
     }
 
-    const newStatus = (existing.status || '').toUpperCase() === 'PENDING' ? 'ASSIGNED' : existing.status;
-    if (newStatus !== existing.status) {
-        await prisma.oPS_WorkItem_Against_Project.update({
-            where: { id: targetWorkRequestId },
-            data: { status: newStatus },
-        });
-    }
+    await prisma.oPS_WorkItem_Against_Project.update({
+        where: { id: targetWorkRequestId },
+        data: updateData,
+    });
 
     await prisma.oPS_WorkItem_History_Against_Project.create({
         data: {
@@ -473,6 +459,8 @@ async function assignWorkRequest(id, payload = {}) {
             status: newStatus,
             progressPercent: existing.progressPercent,
             remarks: payload.remarks || `Assigned ${usersToAssign.length} user(s) to work request`,
+            mediaUrls: payload.mediaUrls || null,
+            voiceNoteUrl: payload.voiceNoteUrl || null,
             actionById: payload.actionById || null,
         },
     });
@@ -501,6 +489,9 @@ async function deleteWorkRequest(id) {
  * Get Work Request Details by ID
  */
 async function getWorkRequestById(id) {
+    if (!id) {
+        throw AppError.badRequest('Work Request ID is required');
+    }
     const item = await prisma.oPS_WorkItem_Against_Project.findUnique({
         where: { id },
         include: {
@@ -545,6 +536,9 @@ async function getWorkRequestById(id) {
  * View History Timeline for Work Request
  */
 async function getWorkRequestHistory(id) {
+    if (!id) {
+        throw AppError.badRequest('Work Request ID is required');
+    }
     const existing = await prisma.oPS_WorkItem_Against_Project.findUnique({ where: { id }, select: { id: true } });
     if (!existing) {
         throw AppError.notFound('Work Request not found');
@@ -1024,15 +1018,14 @@ async function searchWorkRequests(user, payload = {}) {
     const formattedItems = items.map(formatWorkRequest);
 
     return {
-        message: 'Work requests retrieved successfully',
-        data: formattedItems,
-        pagination: {
-            totalCount,
-            page,
-            limit,
+        message: 'Data loaded',
+        data: {
+            data: formattedItems,
+            totalRecords: totalCount,
             totalPages: Math.ceil(totalCount / limit) || 1,
+            currentPage: page,
+            statusCounts,
         },
-        statusCounts,
     };
 }
 
