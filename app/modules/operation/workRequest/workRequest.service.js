@@ -70,6 +70,52 @@ function parseAssignedUsers(payload = {}) {
 }
 
 /**
+ * Format raw mediaUrls/voiceNoteUrl into structured documents array
+ */
+function formatDocuments(mediaUrls = [], voiceNoteUrl = null) {
+    const rawUrls = [];
+    if (Array.isArray(mediaUrls)) {
+        rawUrls.push(...mediaUrls.filter(Boolean));
+    } else if (typeof mediaUrls === 'string' && mediaUrls.trim()) {
+        rawUrls.push(mediaUrls.trim());
+    }
+
+    if (voiceNoteUrl && typeof voiceNoteUrl === 'string' && voiceNoteUrl.trim()) {
+        const cleanVoice = voiceNoteUrl.trim();
+        if (!rawUrls.includes(cleanVoice)) {
+            rawUrls.push(cleanVoice);
+        }
+    }
+
+    return rawUrls.map((urlStr, index) => {
+        const cleanUrl = String(urlStr).trim();
+        const fileName = cleanUrl.split('/').pop().split('?')[0] || `document_${index + 1}`;
+
+        let type = 'application/octet-stream';
+        const ext = fileName.split('.').pop()?.toLowerCase();
+        if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+            type = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+        } else if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'webm'].includes(ext)) {
+            type = `audio/${ext}`;
+        } else if (ext === 'pdf') {
+            type = 'application/pdf';
+        } else if (['xlsx', 'xls'].includes(ext)) {
+            type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        } else if (['doc', 'docx'].includes(ext)) {
+            type = 'application/msword';
+        }
+
+        return {
+            id: String(index + 1),
+            name: fileName,
+            attachmentUrl: cleanUrl,
+            signedUrl: cleanUrl,
+            type,
+        };
+    });
+}
+
+/**
  * Format Work Item / Work Request record into clean detailed response
  */
 function formatWorkRequest(item) {
@@ -106,6 +152,7 @@ function formatWorkRequest(item) {
         remarks: h.remarks,
         mediaUrls: h.mediaUrls || [],
         voiceNoteUrl: h.voiceNoteUrl,
+        documents: formatDocuments(h.mediaUrls, h.voiceNoteUrl),
         actionAt: h.actionAt,
         actionById: h.actionById,
         actionBy: h.actionBy ? {
@@ -180,6 +227,7 @@ function formatWorkRequest(item) {
         remarks: item.remarks,
         mediaUrls: item.mediaUrls || [],
         voiceNoteUrl: item.voiceNoteUrl,
+        documents: formatDocuments(item.mediaUrls, item.voiceNoteUrl),
         createdById: item.createdById,
         createdBy: item.createdBy ? {
             id: item.createdBy.id,
