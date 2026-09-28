@@ -333,6 +333,40 @@ const {
  *     responses:
  *       200:
  *         description: Project work groups retrieved successfully
+ *
+ * /work-request/audit/{id}:
+ *   put:
+ *     summary: Audit Work Request History entry by ID
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: History ID or Work Request ID
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               files:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *               filesMeta:
+ *                 type: string
+ *               data:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Work request history audited successfully
  */
 
 router.all('*', authService.validate);
@@ -532,5 +566,21 @@ router.post('/dashboard-projects', requestHandler(handleDashboard));
 router.post('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
 
 router.post('/project-workgroups', requestHandler(handleProjectWorkGroups));
+
+const handleAuditWorkRequest = async (req) => {
+    const parsed = parseRequestBodyData(req);
+    const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
+
+    const payload = {
+        ...parsed,
+        ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        auditedById: req.user?.id,
+        actionById: req.user?.id,
+    };
+    return workRequestService.auditWorkRequestHistory(req.params.id, payload);
+};
+
+router.put('/audit/:id', uploadTicketAttachment.any(), requestHandler(handleAuditWorkRequest));
 
 module.exports = router;

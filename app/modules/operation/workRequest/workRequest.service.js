@@ -161,6 +161,19 @@ function formatWorkRequest(item) {
             email: h.actionBy.email,
         } : null,
         actionByName: h.actionBy?.name || null,
+        auditRemarks: h.auditRemarks || null,
+        auditMediaUrls: h.auditMediaUrls || [],
+        filesMeta: h.filesMeta || null,
+        auditData: h.auditData || null,
+        auditStatus: h.auditStatus || null,
+        auditedAt: h.auditedAt || null,
+        auditedById: h.auditedById || null,
+        auditedBy: h.auditedBy ? {
+            id: h.auditedBy.id,
+            name: h.auditedBy.name,
+            email: h.auditedBy.email,
+        } : null,
+        auditedByName: h.auditedBy?.name || null,
     }));
 
     return {
@@ -567,6 +580,7 @@ async function getWorkRequestById(id) {
             history: {
                 include: {
                     actionBy: { select: { id: true, name: true, email: true } },
+                    auditedBy: { select: { id: true, name: true, email: true } },
                 },
                 orderBy: { actionAt: 'desc' },
             },
@@ -596,6 +610,7 @@ async function getWorkRequestHistory(id) {
         where: { workItemAgainstProjectId: id },
         include: {
             actionBy: { select: { id: true, name: true, email: true } },
+            auditedBy: { select: { id: true, name: true, email: true } },
         },
         orderBy: { actionAt: 'desc' },
     });
@@ -619,6 +634,19 @@ async function getWorkRequestHistory(id) {
                 email: h.actionBy.email,
             } : null,
             actionByName: h.actionBy?.name || null,
+            auditRemarks: h.auditRemarks || null,
+            auditMediaUrls: h.auditMediaUrls || [],
+            filesMeta: h.filesMeta || null,
+            auditData: h.auditData || null,
+            auditStatus: h.auditStatus || null,
+            auditedAt: h.auditedAt || null,
+            auditedById: h.auditedById || null,
+            auditedBy: h.auditedBy ? {
+                id: h.auditedBy.id,
+                name: h.auditedBy.name,
+                email: h.auditedBy.email,
+            } : null,
+            auditedByName: h.auditedBy?.name || null,
         })),
     };
 }
@@ -1077,6 +1105,106 @@ async function searchWorkRequests(user, payload = {}) {
     };
 }
 
+/**
+ * Audit Work Request History
+ */
+async function auditWorkRequestHistory(id, payload = {}) {
+    if (!id) {
+        throw AppError.badRequest('ID parameter is required');
+    }
+
+    const { remarks, mediaUrls, filesMeta, auditStatus, auditedById, actionById, ...restData } = payload;
+    const actorId = auditedById || actionById || null;
+
+    let historyItem = await prisma.oPS_WorkItem_History_Against_Project.findUnique({
+        where: { id },
+        include: { workItemAgainstProject: true },
+    });
+
+    let targetWorkRequestId = null;
+
+    if (historyItem) {
+        targetWorkRequestId = historyItem.workItemAgainstProjectId;
+    } else {
+        const workRequest = await prisma.oPS_WorkItem_Against_Project.findUnique({ where: { id } });
+        if (!workRequest) {
+            throw AppError.notFound('Work Request or History entry not found for the given ID');
+        }
+        targetWorkRequestId = workRequest.id;
+
+        historyItem = await prisma.oPS_WorkItem_History_Against_Project.findFirst({
+            where: { workItemAgainstProjectId: targetWorkRequestId },
+            orderBy: { actionAt: 'desc' },
+        });
+
+        if (!historyItem) {
+            historyItem = await prisma.oPS_WorkItem_History_Against_Project.create({
+                data: {
+                    workItemAgainstProjectId: targetWorkRequestId,
+                    actionType: 'AUDIT',
+                    status: workRequest.status || 'PENDING',
+                    progressPercent: workRequest.progressPercent || 0,
+                    remarks: remarks || 'Audit entry created',
+                    actionById: actorId,
+                },
+                include: { workItemAgainstProject: true },
+            });
+        }
+    }
+
+    const existingAuditMediaUrls = Array.isArray(historyItem.auditMediaUrls)
+        ? historyItem.auditMediaUrls
+        : (Array.isArray(historyItem.mediaUrls) ? historyItem.mediaUrls : []);
+    const newMediaUrls = Array.isArray(mediaUrls) ? mediaUrls : (mediaUrls ? [mediaUrls] : []);
+    const mergedAuditMediaUrls = [...new Set([...existingAuditMediaUrls, ...newMediaUrls])];
+
+    const updatedHistory = await prisma.oPS_WorkItem_History_Against_Project.update({
+        where: { id: historyItem.id },
+        data: {
+            auditRemarks: remarks || historyItem.auditRemarks || historyItem.remarks || null,
+            auditMediaUrls: mergedAuditMediaUrls.length > 0 ? mergedAuditMediaUrls : historyItem.auditMediaUrls,
+            filesMeta: filesMeta !== undefined ? filesMeta : historyItem.filesMeta,
+            auditData: Object.keys(restData).length > 0 ? restData : (historyItem.auditData || { remarks }),
+            auditStatus: auditStatus || 'AUDITED',
+            auditedById: actorId || historyItem.auditedById,
+            auditedAt: new Date(),
+        },
+        include: {
+            actionBy: { select: { id: true, name: true, email: true } },
+            auditedBy: { select: { id: true, name: true, email: true } },
+        },
+    });
+
+    const workRequestData = await getWorkRequestById(targetWorkRequestId);
+
+    return {
+        message: 'Work Request history audit updated successfully',
+        data: {
+            historyAudit: {
+                id: updatedHistory.id,
+                workItemAgainstProjectId: updatedHistory.workItemAgainstProjectId,
+                actionType: updatedHistory.actionType,
+                status: updatedHistory.status,
+                remarks: updatedHistory.remarks,
+                auditRemarks: updatedHistory.auditRemarks,
+                auditMediaUrls: updatedHistory.auditMediaUrls || [],
+                filesMeta: updatedHistory.filesMeta || null,
+                auditData: updatedHistory.auditData || null,
+                auditStatus: updatedHistory.auditStatus || 'AUDITED',
+                auditedAt: updatedHistory.auditedAt,
+                auditedById: updatedHistory.auditedById,
+                auditedBy: updatedHistory.auditedBy ? {
+                    id: updatedHistory.auditedBy.id,
+                    name: updatedHistory.auditedBy.name,
+                    email: updatedHistory.auditedBy.email,
+                } : null,
+                auditedByName: updatedHistory.auditedBy?.name || null,
+            },
+            workRequest: workRequestData,
+        },
+    };
+}
+
 module.exports = {
     generateRequestNumber,
     createWorkRequest,
@@ -1085,6 +1213,7 @@ module.exports = {
     deleteWorkRequest,
     getWorkRequestById,
     getWorkRequestHistory,
+    auditWorkRequestHistory,
     updateWorkItemStatus,
     startWorkRequest,
     holdWorkRequest,

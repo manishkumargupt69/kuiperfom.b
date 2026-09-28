@@ -88,6 +88,15 @@ model OPS_WorkItem_History_Against_Project {
   actionBy                 MST_ADM_User?                @relation(fields: [actionById], references: [id])
   actionAt                 DateTime                     @default(now())
 
+  auditRemarks             String?
+  auditMediaUrls           Json?
+  filesMeta                Json?
+  auditData                Json?
+  auditStatus              String?
+  auditedById              String?
+  auditedBy                MST_ADM_User?                @relation("WorkItemHistoryAuditedBy", fields: [auditedById], references: [id])
+  auditedAt                DateTime?
+
   @@index([workItemAgainstProjectId, actionAt])
   @@schema("public")
 }

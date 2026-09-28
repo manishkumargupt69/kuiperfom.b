@@ -85,6 +85,7 @@ model MST_ADM_User {
   assignedProjectWorkItems     OPS_Assigned_User_Against_WorkItem[]    @relation("WorkItemAssignedUser")
   assignedByProjectWorkItems   OPS_Assigned_User_Against_WorkItem[]    @relation("WorkItemAssignedByUser")
   workItemHistoryProjectActions OPS_WorkItem_History_Against_Project[]
+  auditedWorkItemHistories     OPS_WorkItem_History_Against_Project[] @relation("WorkItemHistoryAuditedBy")
 
   @@unique([clientId, code, userId])
   @@index([isActive, userId])
