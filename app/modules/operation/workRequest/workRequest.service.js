@@ -853,59 +853,105 @@ async function getDashboardProjects(user, queryParams = {}) {
             orderBy: { createdAt: 'desc' },
         });
 
-        return {
-            message: 'Dashboard work projects retrieved successfully',
-            data: projects.map(p => ({
+        const fallbackCityMap = new Map();
+        for (const p of projects) {
+            const cId = p.cityId || p.city?.id || 'UNASSIGNED';
+            const cName = p.city?.name || 'Unassigned City';
+            const cCode = p.city?.cityCode || 'N/A';
+
+            if (!fallbackCityMap.has(cId)) {
+                fallbackCityMap.set(cId, {
+                    cityId: cId,
+                    cityName: cName,
+                    cityCode: cCode,
+                    projects: [],
+                });
+            }
+
+            const wgCount = new Set(p.workItemProjects.map(w => w.workGroupId).filter(Boolean)).size;
+            fallbackCityMap.get(cId).projects.push({
                 projectId: p.id,
                 projectName: p.projectName,
                 clientName: p.company?.client?.displayName || p.company?.client?.name || p.company?.name || 'Client N/A',
-                cityId: p.cityId,
-                cityName: p.city?.name || 'N/A',
-                cityCode: p.city?.cityCode || 'N/A',
-                assignedWorkGroupCount: new Set(p.workItemProjects.map(w => w.workGroupId).filter(Boolean)).size,
+                assignedWorkGroupCount: wgCount,
+            });
+        }
+
+        return {
+            message: 'Dashboard work projects retrieved successfully',
+            data: Array.from(fallbackCityMap.values()).map(c => ({
+                cityId: c.cityId,
+                cityName: c.cityName,
+                cityCode: c.cityCode,
+                projectCount: c.projects.length,
+                assignedWorkGroupCount: c.projects.reduce((acc, curr) => acc + curr.assignedWorkGroupCount, 0),
+                projects: c.projects,
             })),
         };
     }
 
-    const projectMap = new Map();
+    const cityMap = new Map();
+
     for (const item of workItems) {
+        const cId = item.project?.cityId || item.project?.city?.id || 'UNASSIGNED';
+        const cName = item.project?.city?.name || 'Unassigned City';
+        const cCode = item.project?.city?.cityCode || 'N/A';
         const pId = item.projectId;
         if (!pId) continue;
 
         const pName = item.project?.projectName || 'General Project';
-        const cName = item.project?.company?.client?.displayName || item.project?.company?.client?.name || item.project?.company?.name || 'Client N/A';
-        const cityId = item.project?.cityId || null;
-        const cityName = item.project?.city?.name || 'N/A';
-        const cityCode = item.project?.city?.cityCode || 'N/A';
+        const clientName = item.project?.company?.client?.displayName || item.project?.company?.client?.name || item.project?.company?.name || 'Client N/A';
 
-        if (!projectMap.has(pId)) {
-            projectMap.set(pId, {
+        if (!cityMap.has(cId)) {
+            cityMap.set(cId, {
+                cityId: cId,
+                cityName: cName,
+                cityCode: cCode,
+                projectMap: new Map(),
+            });
+        }
+
+        const cityObj = cityMap.get(cId);
+        if (!cityObj.projectMap.has(pId)) {
+            cityObj.projectMap.set(pId, {
                 projectId: pId,
                 projectName: pName,
-                clientName: cName,
-                cityId,
-                cityName,
-                cityCode,
+                clientName: clientName,
                 workGroupSet: new Set(),
             });
         }
 
         if (item.workGroupId) {
-            projectMap.get(pId).workGroupSet.add(item.workGroupId);
+            cityObj.projectMap.get(pId).workGroupSet.add(item.workGroupId);
         }
     }
 
-    return {
-        message: 'Dashboard work projects retrieved successfully',
-        data: Array.from(projectMap.values()).map(p => ({
+    const data = Array.from(cityMap.values()).map(city => {
+        const projectsList = Array.from(city.projectMap.values()).map(p => ({
             projectId: p.projectId,
             projectName: p.projectName,
             clientName: p.clientName,
-            cityId: p.cityId,
-            cityName: p.cityName,
-            cityCode: p.cityCode,
             assignedWorkGroupCount: p.workGroupSet.size,
-        })),
+        }));
+
+        const totalWorkGroupsSet = new Set();
+        city.projectMap.forEach(p => {
+            p.workGroupSet.forEach(wgId => totalWorkGroupsSet.add(wgId));
+        });
+
+        return {
+            cityId: city.cityId,
+            cityName: city.cityName,
+            cityCode: city.cityCode,
+            projectCount: projectsList.length,
+            assignedWorkGroupCount: totalWorkGroupsSet.size,
+            projects: projectsList,
+        };
+    });
+
+    return {
+        message: 'Dashboard work projects retrieved successfully',
+        data,
     };
 }
 
