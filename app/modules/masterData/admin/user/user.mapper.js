@@ -16,6 +16,11 @@ function mapUserCompany(userCompany = [], roleCollector = null) {
                         branchId,
                     })),
                 },
+                userProject: {
+                    create: (company.userProject || []).map((projectId) => ({
+                        projectId,
+                    })),
+                },
                 userRole: {
                     create: (company.userRole || []).map((roleId) => ({
                         roleId,

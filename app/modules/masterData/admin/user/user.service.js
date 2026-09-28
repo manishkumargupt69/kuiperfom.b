@@ -52,6 +52,7 @@ const normalizeUserCompanies = async (tx, userCompanies = []) => {
     for (const company of userCompanies) {
         const userRole = Array.isArray(company?.userRole) ? company.userRole : [];
         const userBranch = Array.isArray(company?.userBranch) ? company.userBranch : [];
+        const userProject = Array.isArray(company?.userProject) ? company.userProject : [];
 
         let requestedDefaultRoleId = company?.defaultRoleId || null;
         if (requestedDefaultRoleId && !userRole.includes(requestedDefaultRoleId)) {
@@ -78,6 +79,7 @@ const normalizeUserCompanies = async (tx, userCompanies = []) => {
             ...company,
             userRole,
             userBranch,
+            userProject,
             defaultRoleId: defaultRole.defaultRoleId,
             defaultRoleName: defaultRole.defaultRoleName,
             defaultBranchId: defaultBranch.defaultBranchId,
@@ -143,6 +145,9 @@ const loadUserCompanyMappings = async (tx, userId) => {
             userBranch: {
                 select: { branchId: true },
             },
+            userProject: {
+                select: { projectId: true },
+            },
         },
     });
 
@@ -154,6 +159,7 @@ const loadUserCompanyMappings = async (tx, userId) => {
         defaultBranchName: row.defaultBranchName,
         userRole: (row.userRole || []).map((roleRow) => roleRow.roleId),
         userBranch: (row.userBranch || []).map((branchRow) => branchRow.branchId),
+        userProject: (row.userProject || []).map((projectRow) => projectRow.projectId),
     }));
 };
 

@@ -43,6 +43,7 @@ function validateUserCompanyItems(userCompanies) {
         ensureObject(userCompanyItem, `userCompany[${index}]`);
         ensureNonEmptyString(userCompanyItem.companyId, `userCompany[${index}].companyId`);
         ensureArray(userCompanyItem.userBranch, `userCompany[${index}].userBranch`);
+        ensureArray(userCompanyItem.userProject, `userCompany[${index}].userProject`);
         ensureArray(userCompanyItem.userRole, `userCompany[${index}].userRole`);
         if (userCompanyItem.defaultRoleId !== undefined) {
             ensureNonEmptyString(userCompanyItem.defaultRoleId, `userCompany[${index}].defaultRoleId`);

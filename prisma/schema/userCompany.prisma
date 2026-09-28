@@ -9,6 +9,7 @@ model MST_ADM_User_Company {
   company           MST_ADM_Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user              MST_ADM_User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   userBranch        MST_ADM_User_Branch[]
+  userProject       MST_ADM_User_Project[]
   userRole          MST_ADM_User_Role[]
 
   @@unique([userId, companyId])

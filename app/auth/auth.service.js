@@ -561,6 +561,16 @@ service.login = async (body, cookies, headers, clientIp) => {
                             },
                         },
                     },
+                    userProject: {
+                        select: {
+                            id: true, projectId: true,
+                            project: {
+                                select: {
+                                    id: true, projectNumber: true, projectName: true,
+                                },
+                            },
+                        },
+                    },
                     userRole: {
                         select: { roleId: true, role: { select: { roleName: true } } }
                     },
@@ -725,6 +735,7 @@ service.login = async (body, cookies, headers, clientIp) => {
         defaultBranchName: uc.defaultBranchName,
         company: uc.company,
         userBranch: uc.userBranch,
+        userProject: uc.userProject,
         userRole: uc.userRole.map(ur => ({
             roleId: ur.roleId,
             role: { roleName: ur.role.roleName }

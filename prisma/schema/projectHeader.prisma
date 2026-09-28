@@ -16,6 +16,7 @@ model OPS_Project_Header {
   createdAt            DateTime                       @default(now())
   updatedAt            DateTime?                      @updatedAt
   workItemProjects     OPS_WorkItem_Against_Project[]
+  userProject          MST_ADM_User_Project[]
 
   @@index([projectNumber])
   @@index([companyId, clientId])
