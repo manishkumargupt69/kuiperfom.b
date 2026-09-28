@@ -786,6 +786,7 @@ async function getDashboardProjects(user, queryParams = {}) {
     const userRole = user?.role;
     const isAdmin = userRole && (userRole.toLowerCase().includes('admin') || userRole === 'Super Admin' || userRole === 'Admin');
     const clientId = !isAdmin ? user?.clientId : (queryParams.clientId ? parseInt(queryParams.clientId, 10) : user?.clientId);
+    const targetCityId = queryParams.cityId || queryParams.city || queryParams.filters?.cityId || null;
 
     const where = {};
     if (!isAdmin && userId) {
@@ -794,12 +795,22 @@ async function getDashboardProjects(user, queryParams = {}) {
     if (clientId) {
         where.clientId = clientId;
     }
+    if (targetCityId) {
+        where.project = {
+            OR: [
+                { cityId: targetCityId },
+                { city: { cityCode: { equals: targetCityId, mode: 'insensitive' } } },
+                { city: { name: { equals: targetCityId, mode: 'insensitive' } } },
+            ]
+        };
+    }
 
     let workItems = await prisma.oPS_WorkItem_Against_Project.findMany({
         where,
         include: {
             project: {
                 include: {
+                    city: { select: { id: true, cityCode: true, name: true } },
                     company: {
                         select: {
                             id: true,
@@ -815,9 +826,20 @@ async function getDashboardProjects(user, queryParams = {}) {
     });
 
     if (workItems.length === 0 && isAdmin) {
+        const projectWhere = {};
+        if (clientId) projectWhere.clientId = clientId;
+        if (targetCityId) {
+            projectWhere.OR = [
+                { cityId: targetCityId },
+                { city: { cityCode: { equals: targetCityId, mode: 'insensitive' } } },
+                { city: { name: { equals: targetCityId, mode: 'insensitive' } } },
+            ];
+        }
+
         const projects = await prisma.oPS_Project_Header.findMany({
-            where: clientId ? { clientId } : {},
+            where: projectWhere,
             include: {
+                city: { select: { id: true, cityCode: true, name: true } },
                 company: {
                     select: {
                         id: true,
@@ -837,6 +859,9 @@ async function getDashboardProjects(user, queryParams = {}) {
                 projectId: p.id,
                 projectName: p.projectName,
                 clientName: p.company?.client?.displayName || p.company?.client?.name || p.company?.name || 'Client N/A',
+                cityId: p.cityId,
+                cityName: p.city?.name || 'N/A',
+                cityCode: p.city?.cityCode || 'N/A',
                 assignedWorkGroupCount: new Set(p.workItemProjects.map(w => w.workGroupId).filter(Boolean)).size,
             })),
         };
@@ -849,12 +874,18 @@ async function getDashboardProjects(user, queryParams = {}) {
 
         const pName = item.project?.projectName || 'General Project';
         const cName = item.project?.company?.client?.displayName || item.project?.company?.client?.name || item.project?.company?.name || 'Client N/A';
+        const cityId = item.project?.cityId || null;
+        const cityName = item.project?.city?.name || 'N/A';
+        const cityCode = item.project?.city?.cityCode || 'N/A';
 
         if (!projectMap.has(pId)) {
             projectMap.set(pId, {
                 projectId: pId,
                 projectName: pName,
                 clientName: cName,
+                cityId,
+                cityName,
+                cityCode,
                 workGroupSet: new Set(),
             });
         }
@@ -870,6 +901,9 @@ async function getDashboardProjects(user, queryParams = {}) {
             projectId: p.projectId,
             projectName: p.projectName,
             clientName: p.clientName,
+            cityId: p.cityId,
+            cityName: p.cityName,
+            cityCode: p.cityCode,
             assignedWorkGroupCount: p.workGroupSet.size,
         })),
     };
@@ -1205,6 +1239,58 @@ async function auditWorkRequestHistory(id, payload = {}) {
     };
 }
 
+/**
+ * 4.4 City List (POST API): Show list of Unique Cities from Project Master (City Code & City Name)
+ */
+async function getProjectCities(user, queryParams = {}) {
+    const userId = user?.id;
+    const userRole = user?.role;
+    const isAdmin = userRole && (userRole.toLowerCase().includes('admin') || userRole === 'Super Admin' || userRole === 'Admin');
+    const clientId = !isAdmin ? user?.clientId : (queryParams.clientId ? parseInt(queryParams.clientId, 10) : user?.clientId);
+
+    let projectWhere = {};
+    if (clientId) {
+        projectWhere.clientId = clientId;
+    }
+
+    if (!isAdmin && userId) {
+        const assignedWorkItems = await prisma.oPS_WorkItem_Against_Project.findMany({
+            where: {
+                assignedUsers: { some: { assignedToUserId: userId } },
+                ...(clientId ? { clientId } : {}),
+            },
+            select: { projectId: true },
+        });
+        const assignedProjectIds = [...new Set(assignedWorkItems.map(w => w.projectId).filter(Boolean))];
+        projectWhere.id = { in: assignedProjectIds };
+    }
+
+    const projects = await prisma.oPS_Project_Header.findMany({
+        where: projectWhere,
+        include: {
+            city: { select: { id: true, cityCode: true, name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+    });
+
+    const cityMap = new Map();
+    for (const p of projects) {
+        if (!p.city || !p.city.id) continue;
+        if (!cityMap.has(p.city.id)) {
+            cityMap.set(p.city.id, {
+                cityId: p.city.id,
+                cityCode: p.city.cityCode || 'N/A',
+                cityName: p.city.name || 'N/A',
+            });
+        }
+    }
+
+    return {
+        message: 'Project cities retrieved successfully',
+        data: Array.from(cityMap.values()),
+    };
+}
+
 module.exports = {
     generateRequestNumber,
     createWorkRequest,
@@ -1222,6 +1308,7 @@ module.exports = {
     createProjectJobsheet,
     getDashboardProjects,
     getProjectWorkGroups,
+    getProjectCities,
     searchWorkRequests,
 };
 

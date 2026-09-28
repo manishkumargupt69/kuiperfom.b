@@ -307,14 +307,36 @@ const {
  *
  * /work-request/dashboard-projects:
  *   post:
- *     summary: Dashboard Projects - List assigned work projects
+ *     summary: Dashboard Projects - List assigned work projects (Supports optional cityId filter)
+ *     tags: [WorkRequest]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               cityId:
+ *                 type: string
+ *                 description: Optional City ID, City Code, or City Name filter
+ *                 example: "44377ac6-9a61-46f2-8403-ead8a9afbc4b"
+ *     responses:
+ *       200:
+ *         description: Dashboard work projects with city details retrieved successfully
+ *
+ * /work-request/dashboard-cities:
+ *   post:
+ *     summary: 4.4 City List - Show list of Unique Cities from Project Master (City Code & City Name)
  *     tags: [WorkRequest]
  *     security:
  *       - TokenAuth: []
  *       - CompanyHeader: []
  *     responses:
  *       200:
- *         description: Dashboard work projects retrieved successfully
+ *         description: Unique list of project cities retrieved successfully
  *
  * /work-request/project-workgroups/{projectId}:
  *   post:
@@ -561,7 +583,16 @@ router.post('/create-project-jobsheet', uploadTicketAttachment.any(), requestHan
     return workRequestService.createProjectJobsheet(payload);
 }));
 
+const handleDashboardCities = async (req) => {
+    const parsed = parseRequestBodyData(req);
+    return workRequestService.getProjectCities(req.user, { ...req.query, ...parsed });
+};
+
 router.post('/dashboard-projects', requestHandler(handleDashboard));
+
+router.post('/dashboard-cities', requestHandler(handleDashboardCities));
+
+router.post('/project-cities', requestHandler(handleDashboardCities));
 
 router.post('/project-workgroups/:projectId', requestHandler(handleProjectWorkGroups));
 
