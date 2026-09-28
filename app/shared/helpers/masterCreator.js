@@ -522,6 +522,10 @@ const constructFilter = async (body, modelName) => {
         distinctField,
     } = body;
 
+    if (body.isActive !== undefined && filters.isActive === undefined) {
+        filters.isActive = body.isActive;
+    }
+
     const globalSearchFields = await getModelFieldsWithTypes(modelName);
     const where = {};
 
