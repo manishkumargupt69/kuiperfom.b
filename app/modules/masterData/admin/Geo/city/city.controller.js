@@ -40,6 +40,7 @@ const assertUniqueCityName = async ({
 router.all('*',authService.validate);
 
 router.post('/search-city' ,  (req, res, next) => {
+    req.body.isActive = req.body.isActive ?? true;
     if(req.user.role !== "Super Admin"){
         req.body.clientId = [req.user.clientId , 1000];
         req.body.companyId = [req.headers['company'] ,""];
@@ -48,6 +49,7 @@ router.post('/search-city' ,  (req, res, next) => {
 });
 
 router.post('/details-city/:id' ,  (req, res, next) => {
+    req.body.isActive = req.body.isActive ?? true;
     if(req.user.role !== "Super Admin"){
         req.body.clientId = [req.user.clientId , 1000];
         req.body.companyId = [req.headers['company'] ,""];
