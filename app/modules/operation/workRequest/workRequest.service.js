@@ -2,6 +2,21 @@ const prisma = require('../../../shared/prisma/prisma');
 const AppError = require('../../../shared/errors/AppError');
 
 /**
+ * Safely parse clientId into integer or integer array filter
+ */
+function parseClientId(val) {
+    if (val === undefined || val === null || val === '') return undefined;
+    if (Array.isArray(val)) {
+        const parsedArr = val.map(v => parseInt(v, 10)).filter(v => !isNaN(v));
+        if (parsedArr.length === 0) return undefined;
+        return parsedArr.length === 1 ? parsedArr[0] : { in: parsedArr };
+    }
+    if (typeof val === 'object') return undefined;
+    const parsed = parseInt(val, 10);
+    return !isNaN(parsed) ? parsed : undefined;
+}
+
+/**
  * Generate sequential Request Number for Work Item / Work Request (e.g. WR-20260906-0001)
  */
 async function generateRequestNumber() {
@@ -782,14 +797,23 @@ async function getDashboardProjects(user, queryParams = {}) {
     const userId = user?.id;
     const userRole = user?.role;
     const isAdmin = userRole && (userRole.toLowerCase().includes('admin') || userRole === 'Super Admin' || userRole === 'Admin');
-    const clientId = !isAdmin ? user?.clientId : (queryParams.clientId ? parseInt(queryParams.clientId, 10) : user?.clientId);
+
+    let rawClientId = queryParams.clientId ?? queryParams.filters?.clientId ?? queryParams.query?.clientId;
+    if (rawClientId === undefined || rawClientId === null || rawClientId === '') {
+        if (!isAdmin && user?.clientId) {
+            rawClientId = user.clientId;
+        }
+    } else if (!isAdmin && user?.clientId) {
+        rawClientId = user.clientId;
+    }
+    const clientId = parseClientId(rawClientId);
     const targetCityId = queryParams.cityId || queryParams.city || queryParams.filters?.cityId || null;
 
     const where = {};
     if (!isAdmin && userId) {
         where.assignedUsers = { some: { assignedToUserId: userId } };
     }
-    if (clientId) {
+    if (clientId !== undefined) {
         where.clientId = clientId;
     }
     if (targetCityId) {
@@ -1074,23 +1098,35 @@ async function getProjectWorkGroups(targetProjectId, user, queryParams = {}) {
  * Search / List Work Requests with status-wise counts & pagination
  */
 async function searchWorkRequests(user, payload = {}) {
-    const page = parseInt(payload.page || 1, 10);
-    const limit = parseInt(payload.limit || 10, 10);
+    const page = parseInt(payload.page || payload.query?.page || 1, 10);
+    const limit = parseInt(payload.limit || payload.query?.limit || 10, 10);
     const skip = (page - 1) * limit;
 
     const userRole = user?.role;
     const isAdmin = userRole && (userRole.toLowerCase().includes('admin') || userRole === 'Super Admin' || userRole === 'Admin');
-    const clientId = !isAdmin ? user?.clientId : (payload.clientId ? parseInt(payload.clientId, 10) : undefined);
+
+    let rawClientId = payload.clientId ?? payload.filters?.clientId ?? payload.query?.clientId;
+
+    if (rawClientId === undefined || rawClientId === null || rawClientId === '') {
+        if (user?.clientId) {
+            rawClientId = user.clientId;
+        }
+    } else if (!isAdmin && user?.clientId) {
+        rawClientId = user.clientId;
+    }
+
+    const clientId = parseClientId(rawClientId);
 
     const where = {};
-    if (clientId) {
+    if (clientId !== undefined) {
         where.clientId = clientId;
     }
-    if (payload.projectId) {
-        where.projectId = payload.projectId;
+    const projectId = payload.projectId || payload.filters?.projectId;
+    if (projectId) {
+        where.projectId = projectId;
     }
 
-    const searchKey = payload.search || payload.searchKey;
+    const searchKey = payload.search || payload.searchKey || payload.filters?.search || payload.filters?.searchKey;
     if (searchKey && typeof searchKey === 'string' && searchKey.trim()) {
         const queryStr = searchKey.trim();
         where.OR = [
@@ -1106,8 +1142,9 @@ async function searchWorkRequests(user, payload = {}) {
 
     const countWhere = { ...where };
 
-    if (payload.status) {
-        where.status = String(payload.status).toUpperCase();
+    const targetStatus = payload.status || payload.filters?.status;
+    if (targetStatus) {
+        where.status = String(targetStatus).toUpperCase();
     }
 
     const totalCount = await prisma.oPS_WorkItem_Against_Project.count({ where });
@@ -1289,10 +1326,19 @@ async function getProjectCities(user, queryParams = {}) {
     const userId = user?.id;
     const userRole = user?.role;
     const isAdmin = userRole && (userRole.toLowerCase().includes('admin') || userRole === 'Super Admin' || userRole === 'Admin');
-    const clientId = !isAdmin ? user?.clientId : (queryParams.clientId ? parseInt(queryParams.clientId, 10) : user?.clientId);
+
+    let rawClientId = queryParams.clientId ?? queryParams.filters?.clientId ?? queryParams.query?.clientId;
+    if (rawClientId === undefined || rawClientId === null || rawClientId === '') {
+        if (!isAdmin && user?.clientId) {
+            rawClientId = user.clientId;
+        }
+    } else if (!isAdmin && user?.clientId) {
+        rawClientId = user.clientId;
+    }
+    const clientId = parseClientId(rawClientId);
 
     let projectWhere = {};
-    if (clientId) {
+    if (clientId !== undefined) {
         projectWhere.clientId = clientId;
     }
 

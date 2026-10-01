@@ -487,7 +487,7 @@ const handleAssignWorkRequest = async (req) => {
 
 const handleSearchWorkRequest = async (req) => {
     const parsed = parseRequestBodyData(req);
-    return workRequestService.searchWorkRequests(req.user, parsed);
+    return workRequestService.searchWorkRequests(req.user, { ...req.query, ...parsed });
 };
 
 const handleDetailsWorkRequest = async (req) => {
