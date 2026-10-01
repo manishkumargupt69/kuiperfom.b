@@ -670,11 +670,8 @@ async function updateWorkItemStatus(id, payload) {
 
     // Validation rules for status transitions
     if (actionType === 'START') {
-        if (currentStatus === 'PENDING') {
-            throw AppError.badRequest("Work request is PENDING user assignment and cannot be started. Assign users first so status is 'ASSIGNED'.");
-        }
-        if (currentStatus !== 'ASSIGNED') {
-            throw AppError.badRequest(`Work request can only be started when status is ASSIGNED (current status is '${existing.status}')`);
+        if (!['PENDING', 'ASSIGNED'].includes(currentStatus)) {
+            throw AppError.badRequest(`Work request can only be started when status is PENDING or ASSIGNED (current status is '${existing.status}')`);
         }
     }
     if (actionType === 'HOLD' && !['STARTED', 'RESUME', 'RESUMED'].includes(currentStatus)) {
