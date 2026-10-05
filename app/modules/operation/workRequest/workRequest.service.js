@@ -110,6 +110,8 @@ function formatDocuments(mediaUrls = [], voiceNoteUrl = null) {
         const ext = fileName.split('.').pop()?.toLowerCase();
         if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
             type = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+        } else if (['mp4', 'mov', 'avi', 'mkv', '3gp', 'flv', 'wmv', 'm4v', 'mpg', 'mpeg'].includes(ext)) {
+            type = `video/${ext === 'mov' ? 'quicktime' : (ext === '3gp' ? '3gpp' : ext)}`;
         } else if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'webm'].includes(ext)) {
             type = `audio/${ext}`;
         } else if (ext === 'pdf') {

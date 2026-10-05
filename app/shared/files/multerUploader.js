@@ -12,6 +12,10 @@ const allowedExtensions = [
     '.jpg',
     '.jpeg',
     '.png',
+    '.gif',
+    '.webp',
+    '.bmp',
+    '.svg',
     '.pdf',
     '.doc',
     '.docx',
@@ -20,23 +24,56 @@ const allowedExtensions = [
     '.ppt',
     '.pptx',
     '.txt',
-    ".mp3",
-    ".wav",
-    ".aac",
-    ".m4a",
-    ".ogg",
-    ".webm"
+    '.mp3',
+    '.wav',
+    '.aac',
+    '.m4a',
+    '.ogg',
+    '.webm',
+    '.mp4',
+    '.mov',
+    '.avi',
+    '.mkv',
+    '.3gp',
+    '.flv',
+    '.wmv',
+    '.m4v',
+    '.mpg',
+    '.mpeg'
 ];
 
 const ticketAttachmentExtensions = [
     '.jpg',
     '.jpeg',
     '.png',
+    '.gif',
+    '.webp',
+    '.bmp',
+    '.svg',
     '.pdf',
     '.doc',
     '.docx',
     '.xls',
     '.xlsx',
+    '.ppt',
+    '.pptx',
+    '.txt',
+    '.mp3',
+    '.wav',
+    '.aac',
+    '.m4a',
+    '.ogg',
+    '.webm',
+    '.mp4',
+    '.mov',
+    '.avi',
+    '.mkv',
+    '.3gp',
+    '.flv',
+    '.wmv',
+    '.m4v',
+    '.mpg',
+    '.mpeg'
 ];
 
 const createStorage = (subFolder) => multer.diskStorage({
@@ -70,7 +107,7 @@ const uploadExcel = multer({
 
 const uploadImage = multer({
     storage: createStorage('images'),
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: 50 * 1024 * 1024 },
     fileFilter(req, file, cb) {
         const ext = path.extname(file.originalname).toLowerCase();
         if (!allowedExtensions.includes(ext)) {
@@ -82,11 +119,11 @@ const uploadImage = multer({
 
 const uploadDocument = multer({
     storage: createStorage('documents'),
-    limits: { fileSize: 20 * 1024 * 1024 },
+    limits: { fileSize: 100 * 1024 * 1024 },
     fileFilter(req, file, cb) {
         const ext = path.extname(file.originalname).toLowerCase();
         if (!allowedExtensions.includes(ext)) {
-            return cb(AppError.badRequest('Only document files (.pdf, .doc, .docx) are allowed'), false);
+            return cb(AppError.badRequest('File type not allowed'), false);
         }
         cb(null, true);
     }
@@ -94,11 +131,11 @@ const uploadDocument = multer({
 
 const uploadTicketAttachment = multer({
     storage: createStorage('ticket'),
-    limits: { fileSize: 20 * 1024 * 1024 },
+    limits: { fileSize: 100 * 1024 * 1024 },
     fileFilter(req, file, cb) {
         const ext = path.extname(file.originalname).toLowerCase();
         if (!ticketAttachmentExtensions.includes(ext)) {
-            return cb(AppError.badRequest('Only image, PDF, Word, and Excel files are allowed'), false);
+            return cb(AppError.badRequest('Only image, video, audio, PDF, Word, and Excel files are allowed'), false);
         }
         cb(null, true);
     }
