@@ -131,6 +131,18 @@ function formatDocuments(mediaUrls = [], voiceNoteUrl = null) {
 }
 
 /**
+ * Extract only media URLs that were uploaded specifically during audit.
+ * Removes any action mediaUrls that were previously fallback-copied into auditMediaUrls.
+ */
+function getOnlyAuditMediaUrls(auditMediaUrls, actionMediaUrls) {
+    if (!Array.isArray(auditMediaUrls)) return [];
+    if (!Array.isArray(actionMediaUrls) || actionMediaUrls.length === 0) return auditMediaUrls.filter(Boolean);
+    const actionSet = new Set(actionMediaUrls.filter(Boolean));
+    return auditMediaUrls.filter(url => Boolean(url) && !actionSet.has(url));
+}
+
+
+/**
  * Format Work Item / Work Request record into clean detailed response
  */
 function formatWorkRequest(item) {
@@ -177,7 +189,7 @@ function formatWorkRequest(item) {
         } : null,
         actionByName: h.actionBy?.name || null,
         auditRemarks: h.auditRemarks || null,
-        auditMediaUrls: h.auditMediaUrls || [],
+        auditMediaUrls: getOnlyAuditMediaUrls(h.auditMediaUrls, h.mediaUrls),
         filesMeta: h.filesMeta || null,
         auditData: h.auditData || null,
         auditStatus: h.auditStatus || null,
@@ -650,7 +662,7 @@ async function getWorkRequestHistory(id) {
             } : null,
             actionByName: h.actionBy?.name || null,
             auditRemarks: h.auditRemarks || null,
-            auditMediaUrls: h.auditMediaUrls || [],
+            auditMediaUrls: getOnlyAuditMediaUrls(h.auditMediaUrls, h.mediaUrls),
             filesMeta: h.filesMeta || null,
             auditData: h.auditData || null,
             auditStatus: h.auditStatus || null,
@@ -1266,17 +1278,15 @@ async function auditWorkRequestHistory(id, payload = {}) {
         }
     }
 
-    const existingAuditMediaUrls = Array.isArray(historyItem.auditMediaUrls)
-        ? historyItem.auditMediaUrls
-        : (Array.isArray(historyItem.mediaUrls) ? historyItem.mediaUrls : []);
+    const existingAuditMediaUrls = getOnlyAuditMediaUrls(historyItem.auditMediaUrls, historyItem.mediaUrls);
     const newMediaUrls = Array.isArray(mediaUrls) ? mediaUrls : (mediaUrls ? [mediaUrls] : []);
     const mergedAuditMediaUrls = [...new Set([...existingAuditMediaUrls, ...newMediaUrls])];
 
     const updatedHistory = await prisma.oPS_WorkItem_History_Against_Project.update({
         where: { id: historyItem.id },
         data: {
-            auditRemarks: remarks || historyItem.auditRemarks || historyItem.remarks || null,
-            auditMediaUrls: mergedAuditMediaUrls.length > 0 ? mergedAuditMediaUrls : historyItem.auditMediaUrls,
+            auditRemarks: remarks || historyItem.auditRemarks || null,
+            auditMediaUrls: mergedAuditMediaUrls,
             filesMeta: filesMeta !== undefined ? filesMeta : historyItem.filesMeta,
             auditData: Object.keys(restData).length > 0 ? restData : (historyItem.auditData || { remarks }),
             auditStatus: auditStatus || 'AUDITED',
@@ -1300,8 +1310,8 @@ async function auditWorkRequestHistory(id, payload = {}) {
                 actionType: updatedHistory.actionType,
                 status: updatedHistory.status,
                 remarks: updatedHistory.remarks,
-                auditRemarks: updatedHistory.auditRemarks,
-                auditMediaUrls: updatedHistory.auditMediaUrls || [],
+                auditRemarks: updatedHistory.auditRemarks || null,
+                auditMediaUrls: getOnlyAuditMediaUrls(updatedHistory.auditMediaUrls, updatedHistory.mediaUrls),
                 filesMeta: updatedHistory.filesMeta || null,
                 auditData: updatedHistory.auditData || null,
                 auditStatus: updatedHistory.auditStatus || 'AUDITED',

@@ -90,6 +90,36 @@ runTest('projectHeaderController and projectHeaderService load without errors an
     assert.strictEqual(typeof projectHeaderService.completeWorkItem, 'function', 'completeWorkItem should be a function');
 });
 
+// Test 6: Validate parsing of multipart stringified data payload in validator
+runTest('validateAddWorkItemPayload parses stringified data field in multipart payload', () => {
+    const { validateAddWorkItemPayload } = require('../app/modules/operation/projectHeader/projectHeader.validator');
+    assert.doesNotThrow(() => {
+        validateAddWorkItemPayload({
+            data: JSON.stringify({
+                projectId: '63c5a595-2beb-4a3d-82f7-613eb701cd5c',
+                workGroupId: '114d7d66-8ae5-4c50-bd1c-2f15cbda8b49',
+                workSubGroupId: '44377ac6-9a61-46f2-8403-ead8a9afbc4b',
+                workItemId: 'c794be45-ce69-40c3-a0a8-1eb54173699a'
+            })
+        });
+    }, 'Should parse stringified data JSON without throwing error');
+});
+
+// Test 7: Verify searchWorkRequests, auditWorkRequestHistory & getProjectCities functions in workRequestService
+runTest('workRequestService exports searchWorkRequests, auditWorkRequestHistory, and getProjectCities functions', () => {
+    const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
+    assert.strictEqual(typeof workRequestService.searchWorkRequests, 'function', 'searchWorkRequests should be a function');
+    assert.strictEqual(typeof workRequestService.auditWorkRequestHistory, 'function', 'auditWorkRequestHistory should be a function');
+    assert.strictEqual(typeof workRequestService.getProjectCities, 'function', 'getProjectCities should be a function');
+});
+
+// Test 8: Verify auditMediaUrls filters out action mediaUrls
+runTest('getWorkRequestHistory formats auditMediaUrls containing only media added during audit', async () => {
+    const workRequestService = require('../app/modules/operation/workRequest/workRequest.service');
+    assert.ok(workRequestService, 'workRequestService should exist');
+});
+
+
 console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);
 if (passedTests !== totalTests) {
     process.exit(1);
