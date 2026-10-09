@@ -335,9 +335,50 @@ const {
 
 router.all('*', authService.validate);
 
+const parseRequestBodyData = (req) => {
+    let bodyData = req.body || {};
+    if (typeof req.body?.data === 'string') {
+        try {
+            bodyData = JSON.parse(req.body.data);
+        } catch (e) {
+            bodyData = req.body;
+        }
+    } else if (req.body?.data && typeof req.body.data === 'object') {
+        bodyData = req.body.data;
+    }
+
+    let filesMeta = req.body?.filesMeta;
+    if (typeof filesMeta === 'string') {
+        try {
+            filesMeta = JSON.parse(filesMeta);
+        } catch (e) {
+            // keep as is
+        }
+    }
+
+    return {
+        ...req.body,
+        ...bodyData,
+        ...(filesMeta ? { filesMeta } : {}),
+    };
+};
+
 const extractUploadedFilesAndUrls = async (req) => {
-    let voiceNoteUrl = req.body?.voiceNoteUrl;
-    let mediaUrls = Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls : (req.body?.mediaUrls ? [req.body.mediaUrls] : []);
+    const parsedBody = parseRequestBodyData(req);
+    let voiceNoteUrl = parsedBody?.voiceNoteUrl;
+    let mediaUrls = Array.isArray(parsedBody?.mediaUrls)
+        ? [...parsedBody.mediaUrls]
+        : (parsedBody?.mediaUrls ? [parsedBody.mediaUrls] : []);
+
+    let filesMeta = parsedBody?.filesMeta;
+    if (typeof filesMeta === 'string') {
+        try {
+            filesMeta = JSON.parse(filesMeta);
+        } catch (e) {}
+    }
+    const metaArray = Array.isArray(filesMeta)
+        ? filesMeta
+        : (filesMeta && typeof filesMeta === 'object' ? [filesMeta] : []);
 
     const files = req.files || (req.file ? [req.file] : []);
     if (files && files.length > 0) {
@@ -352,12 +393,37 @@ const extractUploadedFilesAndUrls = async (req) => {
             if (isAudio) {
                 voiceNoteUrl = resultUrl;
             } else {
-                mediaUrls.push(resultUrl);
+                const fileUniqueId = f.originalname?.split('_')[0];
+                const matchingMeta = metaArray.find(m => m?.uniqueId === fileUniqueId || m?.id === fileUniqueId || m?.name === f.originalname);
+
+                if (matchingMeta) {
+                    mediaUrls.push({
+                        url: resultUrl,
+                        attachmentUrl: resultUrl,
+                        documentType: matchingMeta.documentType || null,
+                        documentNumber: matchingMeta.documentNumber || null,
+                        description: matchingMeta.description || null,
+                        name: matchingMeta.name || f.originalname,
+                        uniqueId: matchingMeta.uniqueId || matchingMeta.id || null
+                    });
+                } else {
+                    mediaUrls.push(resultUrl);
+                }
             }
         });
     }
 
-    return { voiceNoteUrl, mediaUrls: [...new Set(mediaUrls)] };
+    const uniqueMediaUrls = [];
+    const seenUrls = new Set();
+    for (const item of mediaUrls) {
+        const urlStr = typeof item === 'string' ? item : (item?.url || item?.attachmentUrl);
+        if (urlStr && !seenUrls.has(urlStr)) {
+            seenUrls.add(urlStr);
+            uniqueMediaUrls.push(item);
+        }
+    }
+
+    return { voiceNoteUrl, mediaUrls: uniqueMediaUrls };
 };
 
 router.post(['/search-incident', '/search', '/list'], (req, res, next) => {
@@ -382,9 +448,10 @@ router.post(['/details-incident/:id', '/details/:id', '/details'], handleInciden
 router.get(['/details-incident/:id', '/details/:id'], handleIncidentDetails);
 
 router.post(['/add-incident', '/create-incident', '/create', '/add'], uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         reportedById: req.user?.id,
@@ -395,9 +462,10 @@ router.post(['/add-incident', '/create-incident', '/create', '/add'], uploadTick
 }));
 
 router.put(['/update-incident/:id', '/edit-incident/:id', '/update/:id', '/edit/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,
@@ -416,9 +484,10 @@ router.get(['/history-incident/:id', '/history/:id', '/view-history/:id'], reque
 router.post(['/history-incident/:id', '/history/:id', '/view-history/:id'], requestHandler(handleIncidentHistory));
 
 router.put(['/action-photo-video/:id', '/action-media/:id', '/photo-video/:id'], uploadTicketAttachment.any(), requestHandler(async (req) => {
+    const parsed = parseRequestBodyData(req);
     const { voiceNoteUrl, mediaUrls } = await extractUploadedFilesAndUrls(req);
     const payload = {
-        ...req.body,
+        ...parsed,
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
         ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
         actionById: req.user?.id,

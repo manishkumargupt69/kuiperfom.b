@@ -120,6 +120,12 @@ runTest('getWorkRequestHistory formats auditMediaUrls containing only media adde
 });
 
 
+// Test 9: Verify incident controller loads without error
+runTest('incidentController exports router', () => {
+    const incidentController = require('../app/modules/operation/incident/incident.controller');
+    assert.ok(incidentController, 'incidentController should exist');
+});
+
 console.log(`\n🎉 Test Run Complete: ${passedTests}/${totalTests} tests passed.`);
 if (passedTests !== totalTests) {
     process.exit(1);

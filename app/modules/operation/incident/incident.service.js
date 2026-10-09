@@ -248,7 +248,15 @@ async function addIncidentMedia(id, payload) {
     const { mediaUrls = [], voiceNoteUrl, remarks, actionById } = payload;
 
     const existingMedia = Array.isArray(existing.mediaUrls) ? existing.mediaUrls : [];
-    const combinedMedia = [...new Set([...existingMedia, ...mediaUrls])];
+    const combinedMedia = [...existingMedia];
+    const seenUrls = new Set(existingMedia.map(m => typeof m === 'string' ? m : (m?.url || m?.attachmentUrl)).filter(Boolean));
+    for (const m of mediaUrls) {
+        const u = typeof m === 'string' ? m : (m?.url || m?.attachmentUrl);
+        if (u && !seenUrls.has(u)) {
+            seenUrls.add(u);
+            combinedMedia.push(m);
+        }
+    }
 
     const updated = await getIncidentModel().update({
         where: { id },
