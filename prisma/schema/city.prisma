@@ -1,0 +1,34 @@
+model MST_ADM_GEO_City {
+  id                  String                            @id @default(uuid())
+  cityCode            String
+  name                String
+  stateId             String
+  countryId           String
+  latitude            Float?
+  longitude           Float?
+  clientId            Int?
+  clientWiseCity      MST_ADM_GEO_City_ClientWise[]
+  isActive            Boolean                           @default(true)
+  createdByRole       String
+  createdById         String
+  createdBy           String?
+  createdAt           DateTime                          @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  country             MST_ADM_GEO_Country               @relation(fields: [countryId], references: [id])
+  state               MST_ADM_GEO_State                 @relation(fields: [stateId], references: [id])
+  Client              MST_GBL_Client[]
+  CompanyData         MST_ADM_Company[]                 @relation("City_CompanyData")
+  Location            MST_ADM_Branch[]
+  User                MST_ADM_User[]
+  PostalCode          MST_OPS_GEO_PostalCode[]
+  companyId           String?
+  company             MST_ADM_Company?                  @relation(fields: [companyId], references: [id])
+  deletedBy           String?
+  deletedAt           DateTime?
+  deleted             Boolean                           @default(false)
+  projectHeaders      OPS_Project_Header[]
+
+  @@unique([cityCode, name, stateId, countryId, clientId, companyId])
+  @@schema("public")
+}

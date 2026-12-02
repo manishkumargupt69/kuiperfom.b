@@ -1,0 +1,26 @@
+model OPS_User_Attendance {
+  id                 String           @id @default(uuid())
+  userId             String
+  user               MST_ADM_User     @relation(fields: [userId], references: [id])
+  attendanceDate     DateTime
+  checkInTime        DateTime?
+  checkOutTime       DateTime?
+  checkInLatitude    Float?
+  checkInLongitude   Float?
+  checkOutLatitude   Float?
+  checkOutLongitude  Float?
+  checkInAddress     String?
+  checkOutAddress    String?
+  checkInPhotoUrl    String?
+  checkOutPhotoUrl   String?
+  status             String           @default("PRESENT")
+  remarks            String?
+  companyId          String?
+  company            MST_ADM_Company? @relation(fields: [companyId], references: [id])
+  clientId           Int?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime?        @updatedAt
+
+  @@index([userId, attendanceDate])
+  @@schema("public")
+}

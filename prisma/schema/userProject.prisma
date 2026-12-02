@@ -1,0 +1,10 @@
+model MST_ADM_User_Project {
+  id            String               @id @default(uuid())
+  projectId     String
+  project       OPS_Project_Header   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userCompanyId String
+  userCompany   MST_ADM_User_Company @relation(fields: [userCompanyId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userCompanyId])
+  @@schema("public")
+}

@@ -1,0 +1,94 @@
+model MST_FLT_Incident_Type {
+  id               String                      @id @default(uuid())
+  incidentTypeName String
+  description      String?
+  isActive         Boolean                     @default(true)
+  companyId        String
+  company          MST_ADM_Company             @relation(fields: [companyId], references: [id])
+  clientId         Int
+  createdAt        DateTime                    @default(now())
+  updateAt         DateTime?
+  createdBy        String
+  createdById      String
+  createdByRole    String
+  updateBy         String?
+  deletedBy        String?
+  deletedAt        DateTime?
+  deleted          Boolean                     @default(false)
+  subTypes         MST_FLT_Incident_Sub_Type[]
+  incidents        OPS_Incident[]
+
+  @@index([clientId, companyId])
+  @@schema("public")
+}
+
+model MST_FLT_Incident_Sub_Type {
+  id                   String                @id @default(uuid())
+  incidentTypeMasterId String
+  incidentTypeMaster   MST_FLT_Incident_Type @relation(fields: [incidentTypeMasterId], references: [id])
+  incidentSubTypeName  String
+  description          String?
+  isActive             Boolean               @default(true)
+  companyId            String
+  company              MST_ADM_Company       @relation(fields: [companyId], references: [id])
+  clientId             Int
+  createdAt            DateTime              @default(now())
+  updateAt             DateTime?
+  createdBy            String
+  createdById          String
+  createdByRole        String
+  updateBy             String?
+  deletedBy            String?
+  deletedAt            DateTime?
+  deleted              Boolean               @default(false)
+  incidents            OPS_Incident[]
+
+  @@index([clientId, companyId])
+  @@schema("public")
+}
+
+model OPS_Incident {
+  id                String                     @id @default(uuid())
+  incidentNumber    String                     @unique
+  incidentTypeId    String?
+  incidentType      MST_FLT_Incident_Type?     @relation(fields: [incidentTypeId], references: [id])
+  incidentSubTypeId String?
+  incidentSubType   MST_FLT_Incident_Sub_Type? @relation(fields: [incidentSubTypeId], references: [id])
+  displayIncident   String?
+  title             String
+  description       String?
+  status            String                     @default("PENDING")
+  reportedById      String?
+  reportedBy        MST_ADM_User?              @relation("ReportedIncidents", fields: [reportedById], references: [id])
+  assignedToId      String?
+  assignedTo        MST_ADM_User?              @relation("AssignedIncidents", fields: [assignedToId], references: [id])
+  remarks           String?
+  mediaUrls         Json?
+  voiceNoteUrl      String?
+  companyId         String?
+  company           MST_ADM_Company?           @relation(fields: [companyId], references: [id])
+  clientId          Int?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime?                  @updatedAt
+  history           OPS_Incident_History[]
+
+  @@index([incidentNumber])
+  @@index([reportedById, status])
+  @@schema("public")
+}
+
+model OPS_Incident_History {
+  id           String        @id @default(uuid())
+  incidentId   String
+  incident     OPS_Incident  @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  status       String
+  remarks      String?
+  mediaUrls    Json?
+  voiceNoteUrl String?
+  actionById   String?
+  actionBy     MST_ADM_User? @relation(fields: [actionById], references: [id])
+  actionAt     DateTime      @default(now())
+
+  @@index([incidentId, actionAt])
+  @@schema("public")
+}

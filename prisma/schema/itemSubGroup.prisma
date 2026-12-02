@@ -1,0 +1,29 @@
+model MST_INV_Item_Sub_Group {
+  id                           String                              @id @default(uuid())
+  itemSubGroupCode             String
+  itemSubGroupName             String
+  nameCode                     String                              @default("AUTO")
+  itemGroupId                  String
+  itemGroup                    MST_INV_Item_Group                  @relation(fields: [itemGroupId], references: [id])
+  itemGroupDesc                String?
+  itemGroupDepartment          String
+  ledgerId                     String?
+  account                      MST_ACT_AccountMaster?              @relation(fields: [ledgerId], references: [id])
+  companyId                    String?
+  company                      MST_ADM_Company?                    @relation(fields: [companyId], references: [id])
+  isActive                     Boolean                             @default(true)
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String?
+  createdAt                    DateTime                            @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  itemSubGroup                 MST_INV_Item[]
+  deletedBy                    String?
+  deletedAt                    DateTime?
+  deleted                      Boolean                             @default(false)
+
+  @@unique([clientId, itemSubGroupName, companyId, deleted])
+  @@schema("public")
+}

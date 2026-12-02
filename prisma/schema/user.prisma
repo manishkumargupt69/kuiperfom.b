@@ -1,0 +1,132 @@
+model MST_ADM_User {
+  id                           String                                @id @default(uuid())
+  name                         String
+  code                         String?
+  userId                       String                                @unique
+  userType                     USERTYPE
+  employeeId                   String?
+  employee                     MST_ADM_Employee?                     @relation(fields: [employeeId], references: [id])
+  driverId                     String?
+  customerId                   String?
+  vendorId                     String?
+  vendorTeamId                 String?
+  nameCode                     String?
+  clientName                   String?
+  departmentId                 String?
+  department                   MST_GBL_Department?                   @relation(fields: [departmentId], references: [id])
+  mobile                       String                                @unique
+  email                        String                                @unique
+  countryId                    String?
+  profilePic                   String?
+  logo                         String?
+  dob                          DateTime?
+  cityId                       String?
+  stateId                      String?
+  postalCodeId                 String?
+  lastLogin                    DateTime?
+  isActive                     Boolean                               @default(true)
+  pwdHash                      String
+  isAdmin                      Boolean                               @default(false)
+  isSuperAdmin                 Boolean                               @default(false)
+  role                         roles                                 @default(USER)
+  primary                      String?
+  surface                      String?
+  darkTheme                    Boolean?
+  menuMode                     String?
+  menuTheme                    String?
+  topbarTheme                  String?
+  menuProfilePosition          String?
+  fontFamily                   String?
+  otp                          String?
+  mpin                         String?
+  loginOtp                     String?
+  loginOtpExpiry               DateTime?
+  otpExpiry                    DateTime?
+  clientId                     Int
+  deletedBy                    String?
+  deletedAt                    DateTime?
+  deleted                      Boolean                               @default(false)
+  loginHistory                 MST_ADM_User_LoginHistory[]
+  activeInactiveHistory        MST_ADM_User_ActiveInactive_History[]
+  failedAttempts               Int                                   @default(0)
+  createdByRole                String?
+  createdById                  String?
+  createdBy                    String?
+  createdAt                    DateTime                              @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  profileUpdateBy              String?
+  profileUpdateAt              DateTime?
+  Location                     MST_ADM_Branch[]
+  city                         MST_ADM_GEO_City?                     @relation(fields: [cityId], references: [id])
+  country                      MST_ADM_GEO_Country?                  @relation(fields: [countryId], references: [id])
+  defaultRole                  MST_GBL_Role?                         @relation("UserDefaultRole", fields: [defaultRoleId], references: [id])
+  state                        MST_ADM_GEO_State?                    @relation(fields: [stateId], references: [id])
+  userCompany                  MST_ADM_User_Company[]
+  companyId                    String?
+  company                      MST_ADM_Company?                      @relation(fields: [companyId], references: [id])
+  defaultRoleId                String?
+  defaultRoleName              String?
+  defaultCompanyId             String?
+  defaultCompanyName           String?
+  defaultBranchId              String?
+  defaultBranchName            String?
+  defaultFinancialYear         String?
+  defaultLanguage              String?
+  userVendor                   MST_ADM_User_Vendor[]
+  userCustomer                 MST_ADM_User_Customer[]
+  attendanceRecords            OPS_User_Attendance[]
+  locationLogs                 OPS_User_Location_Tracker[]
+  reportedIncidents            OPS_Incident[]                        @relation("ReportedIncidents")
+  assignedIncidents            OPS_Incident[]                        @relation("AssignedIncidents")
+  incidentHistory              OPS_Incident_History[]
+  createdProjectHeaders        OPS_Project_Header[]                    @relation("CreatedProjectHeaders")
+  createdWorkItemsAgainstProject OPS_WorkItem_Against_Project[]       @relation("CreatedWorkItemsAgainstProject")
+  assignedProjectWorkItems     OPS_Assigned_User_Against_WorkItem[]    @relation("WorkItemAssignedUser")
+  assignedByProjectWorkItems   OPS_Assigned_User_Against_WorkItem[]    @relation("WorkItemAssignedByUser")
+  workItemHistoryProjectActions OPS_WorkItem_History_Against_Project[]
+  auditedWorkItemHistories     OPS_WorkItem_History_Against_Project[] @relation("WorkItemHistoryAuditedBy")
+
+  @@unique([clientId, code, userId])
+  @@index([isActive, userId])
+  @@schema("public")
+}
+
+model MST_ADM_User_ActiveInactive_History {
+  id            String       @id @default(uuid())
+  userId        String
+  user          MST_ADM_User @relation(fields: [userId], references: [id])
+  oldIsActive   Boolean
+  newIsActive   Boolean
+  action        String
+  reason        String?
+  remark        String?
+  changedById   String?
+  changedBy     String?
+  changedByRole String?
+  clientId      Int?
+  createdAt     DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([newIsActive])
+  @@schema("public")
+}
+
+enum roles {
+  USER
+  ADMIN
+  SUPERADMIN
+
+  @@schema("public")
+}
+
+enum USERTYPE {
+  EMPLOYEE
+  CUSTOMER
+  VENDOR
+  DRIVER
+  VENDORTEAM
+  MECHANIC
+
+  @@schema("public")
+}

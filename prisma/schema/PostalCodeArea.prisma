@@ -1,0 +1,11 @@
+model MST_OPS_GEO_PostalCode_Area {
+  id           String                 @id @default(uuid())
+  name         String
+  code         String // e.g., "400053"
+  postalCodeId String
+  postalCode   MST_OPS_GEO_PostalCode @relation(fields: [postalCodeId], references: [id], onDelete: Cascade)
+
+  @@unique([postalCodeId, code, name]) // Ensure no duplicate area codes within the same PostalCode
+  @@index([postalCodeId]) // Improve query performance on foreign key
+  @@schema("public")
+}

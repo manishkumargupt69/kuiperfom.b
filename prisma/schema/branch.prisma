@@ -1,0 +1,63 @@
+model MST_ADM_Branch {
+  id                           String                             @id @default(uuid())
+  branchName                   String
+  branchCode                   String
+  branchActualCode             String?
+  nameCode                     String                             @default("Auto")
+  branchOpenDate               DateTime?
+  branchAddress1               String
+  branchAddress2               String?
+  latitude                     Float?
+  longitude                    Float?
+  zoneId                       String?
+  branchManagerId              String?
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String
+  createdAt                    DateTime                           @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  billFormat                   String?
+  billSeries                   String?
+  branchStatusId               String
+  contactEmail                 String?
+  contactPerson                String?
+  countryId                    String?
+  contactPhone                 String?
+  crdrFormat                   String?
+  creditNoteSeries             String?
+  debitNoteSeries              String?
+  branchCloseDate              DateTime?
+  cityId                       String?
+  postalCodeId                 String?
+  stateId                      String?
+  deletedBy                    String?
+  deletedAt                    DateTime?
+  deleted                      Boolean                            @default(false)
+  companyId                    String
+  company                      MST_ADM_Company                    @relation(fields: [companyId], references: [id])
+  branchManager                MST_ADM_User?                      @relation(fields: [branchManagerId], references: [id])
+  branchStatus                 MST_GBL_GeneralCode                @relation("branchStatus", fields: [branchStatusId], references: [id])
+  baseLocationEmployees        MST_ADM_Employee[]                 @relation("EmployeeBaseLocation")
+  branchTypes                  MST_ADM_Branch_Type[]
+  city                         MST_ADM_GEO_City?                  @relation(fields: [cityId], references: [id])
+  country                      MST_ADM_GEO_Country?               @relation(fields: [countryId], references: [id])
+  state                        MST_ADM_GEO_State?                 @relation(fields: [stateId], references: [id])
+  userBranch                   MST_ADM_User_Branch[]
+  pickupOrders                 OPS_Pickup_Delivery_Order[]
+  shipPoint                    MST_OPS_ShipPoint[]
+
+  @@unique([clientId, branchCode, companyId, branchName])
+  @@schema("public")
+}
+
+model MST_ADM_Branch_Type {
+  id       String              @id @default(uuid())
+  branchId String
+  branch   MST_ADM_Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  typeId   String
+  type     MST_GBL_GeneralCode @relation(fields: [typeId], references: [id])
+
+  @@schema("public")
+}

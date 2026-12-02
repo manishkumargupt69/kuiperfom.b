@@ -1,0 +1,30 @@
+model MST_ADM_GEO_State {
+  id                 String                        @id @default(uuid())
+  nameCode           String
+  name               String
+  code               String
+  stateCode          String?
+  countryId          String
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  createdAt          DateTime                      @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+  cities             MST_ADM_GEO_City[]
+  Client             MST_GBL_Client[]
+  CompanyData        MST_ADM_Company[]             @relation("State_CompanyData")
+  Location           MST_ADM_Branch[]
+  country            MST_ADM_GEO_Country           @relation(fields: [countryId], references: [id])
+  User               MST_ADM_User[]
+  PostalCode         MST_OPS_GEO_PostalCode[]
+  companyId          String?
+  company            MST_ADM_Company?              @relation(fields: [companyId], references: [id])
+  deletedBy          String?
+  deletedAt          DateTime?
+  deleted            Boolean                       @default(false)
+
+  @@unique([name, stateCode, deleted])
+  @@schema("public")
+}

@@ -1,0 +1,337 @@
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="ProgId" content="Word.Document">
+  <title>Frontend Backend Architecture Flow</title>
+  <style>
+    body {
+      font-family: Calibri, Arial, sans-serif;
+      font-size: 11pt;
+      color: #1f2933;
+      line-height: 1.35;
+    }
+    h1 {
+      font-size: 20pt;
+      color: #0f3d5e;
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: 15pt;
+      color: #145374;
+      margin-top: 22px;
+      border-bottom: 1px solid #b6c7d6;
+      padding-bottom: 4px;
+    }
+    h3 {
+      font-size: 12.5pt;
+      color: #243b53;
+      margin-top: 16px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 8px 0 16px 0;
+    }
+    th, td {
+      border: 1px solid #9fb3c8;
+      padding: 7px;
+      vertical-align: top;
+    }
+    th {
+      background: #d9e8f5;
+      color: #102a43;
+      text-align: left;
+    }
+    .box {
+      border: 1px solid #8aa2b8;
+      background: #f7fbff;
+      padding: 10px 12px;
+      margin: 8px 0;
+    }
+    .flow-wrap {
+      width: 100%;
+      margin: 12px 0 20px 0;
+      text-align: center;
+    }
+    .flow-row {
+      text-align: center;
+      margin: 8px 0;
+      white-space: nowrap;
+    }
+    .node {
+      display: inline-block;
+      min-width: 160px;
+      border: 2px solid #145374;
+      background: #eaf4fb;
+      color: #102a43;
+      padding: 10px 14px;
+      margin: 4px 8px;
+      font-weight: bold;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .node.small {
+      min-width: 130px;
+    }
+    .node.wide {
+      min-width: 230px;
+    }
+    .node.db {
+      border-color: #8a4b08;
+      background: #fff4d6;
+    }
+    .node.server {
+      border-color: #4a5568;
+      background: #edf2f7;
+    }
+    .arrow {
+      display: inline-block;
+      color: #334e68;
+      font-weight: bold;
+      font-size: 16pt;
+      vertical-align: middle;
+      margin: 0 2px;
+    }
+    .down {
+      text-align: center;
+      color: #334e68;
+      font-weight: bold;
+      font-size: 16pt;
+      margin: 0;
+      line-height: 1;
+    }
+    .caption {
+      color: #52606d;
+      font-size: 9.5pt;
+      margin-top: 2px;
+      font-weight: normal;
+    }
+    .directory {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10pt;
+      white-space: pre;
+      border: 1px solid #8aa2b8;
+      background: #f8fafc;
+      padding: 12px;
+      margin: 10px 0 18px 0;
+    }
+    .note {
+      background: #fff8e6;
+      border-left: 4px solid #f0b429;
+      padding: 8px 10px;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>Frontend to Backend Architecture Flow</h1>
+
+  <h2>Technology Stack</h2>
+  <table>
+    <tr>
+      <th>Layer</th>
+      <th>Technology / Tool</th>
+      <th>Purpose</th>
+    </tr>
+    <tr>
+      <td>Server OS</td>
+      <td>Ubuntu Linux</td>
+      <td>Hosts backend, frontend builds, Python services, deployment scripts, logs, and backups.</td>
+    </tr>
+    <tr>
+      <td>Web Frontend</td>
+      <td>Angular</td>
+      <td>Browser-based web application used by end users.</td>
+    </tr>
+    <tr>
+      <td>Mobile App</td>
+      <td>Flutter</td>
+      <td>Mobile application consuming the same backend APIs.</td>
+    </tr>
+    <tr>
+      <td>Backend Runtime</td>
+      <td>Node.js</td>
+      <td>Runs backend application code.</td>
+    </tr>
+    <tr>
+      <td>Backend Framework</td>
+      <td>Express.js</td>
+      <td>Handles HTTP routing, middleware, controllers, and API responses.</td>
+    </tr>
+    <tr>
+      <td>Database ORM</td>
+      <td>Prisma</td>
+      <td>Maps backend service logic to database queries and models.</td>
+    </tr>
+    <tr>
+      <td>Database</td>
+      <td>PostgreSQL</td>
+      <td>Stores application data.</td>
+    </tr>
+    <tr>
+      <td>Process Manager</td>
+      <td>PM2</td>
+      <td>Runs and manages Node.js services using ecosystem configuration.</td>
+    </tr>
+    <tr>
+      <td>Deployment</td>
+      <td>Shell Scripts</td>
+      <td>Deployment, backup, restore, and health-check automation.</td>
+    </tr>
+  </table>
+
+  <h2>Diagram 1: Request Flow</h2>
+  <div class="flow-wrap">
+    <div class="flow-row">
+      <span class="node">Angular Web App<div class="caption">Browser frontend</div></span>
+      <span class="arrow">→</span>
+      <span class="node wide">HTTP / HTTPS REST API<div class="caption">JSON request</div></span>
+      <span class="arrow">←</span>
+      <span class="node">Flutter Mobile App<div class="caption">Mobile frontend</div></span>
+    </div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node server wide">Ubuntu Server<div class="caption">/home/ashish</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Node.js Backend<div class="caption">Express.js application</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Routes Layer<div class="caption">Endpoint mapping</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Auth / Middleware<div class="caption">Token, company, role validation</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Controller Layer<div class="caption">Request and response handling</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Validator Layer<div class="caption">Payload checks</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Service Layer<div class="caption">Business logic</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Repository / Prisma Layer<div class="caption">Database queries</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node db wide">PostgreSQL Database<div class="caption">Application data</div></span></div>
+  </div>
+
+  <h3>Request Completion Steps</h3>
+  <ol>
+    <li>User performs an action in Angular web app or Flutter mobile app.</li>
+    <li>Frontend sends an HTTP/HTTPS REST API request to the backend.</li>
+    <li>Ubuntu server receives the request and routes it to the Node.js service.</li>
+    <li>Express.js matches the API endpoint through the route layer.</li>
+    <li>Authentication and authorization middleware validate token, company, and role context.</li>
+    <li>Controller receives request body, params, query, and headers.</li>
+    <li>Validator checks mandatory fields and request payload rules.</li>
+    <li>Service layer executes business logic.</li>
+    <li>Repository or Prisma query layer prepares database operations.</li>
+    <li>Prisma reads or writes data in PostgreSQL.</li>
+    <li>Service formats the result and returns it to the controller.</li>
+    <li>Express sends JSON response back to Angular or Flutter.</li>
+  </ol>
+
+  <h2>Diagram 2: System Connection / ER Style Flow</h2>
+  <div class="flow-wrap">
+    <div class="flow-row">
+      <span class="node small">Angular Frontend</span>
+      <span class="arrow">→</span>
+      <span class="node wide">Express API</span>
+      <span class="arrow">←</span>
+      <span class="node small">Flutter App</span>
+    </div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Auth Middleware<div class="caption">Token / company / role</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Routes<div class="caption">Endpoint mapping</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Controllers<div class="caption">Thin API layer</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Validators<div class="caption">Input rules</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Services<div class="caption">Business logic</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Repositories<div class="caption">Query abstraction</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node wide">Prisma ORM<div class="caption">Schema and models</div></span></div>
+    <div class="down">↓</div>
+    <div class="flow-row"><span class="node db wide">PostgreSQL DB<div class="caption">Tables and relations</div></span></div>
+  </div>
+
+  <h3>Logical Relationships</h3>
+  <table>
+    <tr>
+      <th>Component</th>
+      <th>Connects To</th>
+      <th>Relationship</th>
+    </tr>
+    <tr>
+      <td>Angular Frontend</td>
+      <td>Express API</td>
+      <td>Consumes backend APIs using HTTP/HTTPS.</td>
+    </tr>
+    <tr>
+      <td>Flutter App</td>
+      <td>Express API</td>
+      <td>Consumes backend APIs using HTTP/HTTPS.</td>
+    </tr>
+    <tr>
+      <td>Express API</td>
+      <td>Auth Middleware</td>
+      <td>Validates request access before business logic.</td>
+    </tr>
+    <tr>
+      <td>Routes</td>
+      <td>Controllers</td>
+      <td>Maps API path and method to controller handler.</td>
+    </tr>
+    <tr>
+      <td>Controllers</td>
+      <td>Validators and Services</td>
+      <td>Validates input and delegates business logic.</td>
+    </tr>
+    <tr>
+      <td>Services</td>
+      <td>Repositories / Prisma</td>
+      <td>Runs business rules and calls data access layer.</td>
+    </tr>
+    <tr>
+      <td>Prisma ORM</td>
+      <td>PostgreSQL</td>
+      <td>Executes database reads and writes using Prisma schema models.</td>
+    </tr>
+  </table>
+
+  <h2>Server Directory Context</h2>
+  <div class="directory">/home/ashish/
+├── backups/
+│   ├── development/
+│   ├── staging/
+│   ├── production/
+│   └── python/
+├── deployments/
+│   └── scripts/
+├── logimind/
+│   ├── development/
+│   │   ├── backend/
+│   │   ├── frontend/
+│   │   └── uploads/
+│   ├── staging/
+│   │   ├── backend/
+│   │   └── frontend/
+│   ├── production/
+│   │   ├── backend/
+│   │   └── frontend/
+│   ├── ecosystem.config.js
+│   └── logs/
+└── python/
+    ├── OpenFace/
+    ├── development/
+    │   ├── backend/
+    │   └── openface-build/
+    ├── staging/
+    │   └── backend/
+    ├── production/
+    │   └── backend/
+    ├── models/
+    └── logs/</div>
+
+  <div class="note">
+    Note: If Nginx or another reverse proxy is configured on the server, it sits between the browser/mobile app and the Node.js Express backend. It was not confirmed from the provided directory output, so it is not shown as mandatory in the diagrams.
+  </div>
+</body>
+</html>

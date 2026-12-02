@@ -1,0 +1,41 @@
+model MST_ADM_Employee {
+  id                           String                           @id @default(uuid())
+  firstName                    String
+  lastName                     String?
+  middleName                   String?
+  autoCodeGenerated            Boolean                          @default(true)
+  fullName                     String
+  employeeCode                 String
+  nameCode                     String
+  email                        String                           @unique
+  countryId                    String?
+  phoneNumber                  String                           @unique
+  departmentId                 String?
+  designationId                String?
+  baseLocationId               String?
+  photoUrl                     String?
+  faceRegistered               Boolean                          @default(false)
+  dob                          DateTime?
+  doj                          DateTime?
+  isActive                     Boolean                          @default(true)
+  roleId                       String
+  role                         MST_GBL_Role                     @relation(fields: [roleId], references: [id])
+  companyId                    String
+  company                      MST_ADM_Company                  @relation(fields: [companyId], references: [id])
+  country                      MST_ADM_GEO_Country?             @relation(fields: [countryId], references: [id])
+  department                   MST_GBL_Department?              @relation("DepartmentEmployee", fields: [departmentId], references: [id])
+  designation                  MST_GBL_GeneralCode?             @relation(fields: [designationId], references: [id])
+  baseLocation                 MST_ADM_Branch?                  @relation("EmployeeBaseLocation", fields: [baseLocationId], references: [id])
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String?
+  createdAt                    DateTime                         @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  hod                          MST_GBL_Department[]             @relation("DepartmentHOD")
+  user                         MST_ADM_User[]
+
+  @@unique([clientId, employeeCode, companyId, isActive])
+  @@schema("public")
+}

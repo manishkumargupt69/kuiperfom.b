@@ -1,0 +1,35 @@
+model MST_ADM_GEO_Country {
+  id                 String                        @id @default(uuid())
+  name               String
+  code               String
+  currency           String
+  callingCode        String
+  continent          String
+  timezone           String
+  nameCode           String
+  maxMobileLength    Int
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  createdAt          DateTime                      @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+  Branch             MST_ADM_Branch[]
+  Client             MST_GBL_Client[]
+  companies          MST_ADM_Company[]             @relation("CompanyCountry")
+  Employee           MST_ADM_Employee[]
+  State              MST_ADM_GEO_State[]
+  User               MST_ADM_User[]
+  City               MST_ADM_GEO_City[]
+  PostalCode         MST_OPS_GEO_PostalCode[]
+  companyId          String?
+  ownerCompany       MST_ADM_Company?              @relation("CountryOwnerCompany", fields: [companyId], references: [id])
+  deletedBy          String?
+  deletedAt          DateTime?
+  deleted            Boolean                       @default(false)
+
+  @@unique([name, deleted])
+  @@index([name])
+  @@schema("public")
+}
