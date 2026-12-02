@@ -5,3 +5,6 @@ utils/*firebase*.json
 utils/*serviceAccount*.json
 .idea/
 logs/
+
+.env
+**/.env
