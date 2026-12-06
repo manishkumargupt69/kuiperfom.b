@@ -7,7 +7,8 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci \
+    && npm install --no-save --no-package-lock --no-audit --no-fund mkdirp@^1.0.4
 
 COPY prisma ./prisma
 RUN npx prisma generate
