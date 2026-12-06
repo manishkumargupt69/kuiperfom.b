@@ -1,10 +1,12 @@
 node_modules/
 .env
-node_modules
+**/.env
+docker/.env
+docker/backups
 utils/*firebase*.json
 utils/*serviceAccount*.json
 .idea/
 logs/
-
-.env
-**/.env
+uploads/
+files/
+.DS_Store
